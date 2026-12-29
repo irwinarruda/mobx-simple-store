@@ -5,7 +5,6 @@
   "cpu": "Neoverse-N1",
   "cores": 2,
   "platform": "linux arm64",
-  "rounds": 8,
   "versions": {
     "mobx-simple-store": "1.7.0",
     "mobx-state-tree": "9.0.5",

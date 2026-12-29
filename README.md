@@ -4,7 +4,7 @@
 
 <h1 align="center">Mobx Simple Store</h1>
 
-<h3 align="center">The model tree you like from mobx-state-tree,<br>on plain MobX, in 2 kB.</h3>
+<h3 align="center">The model tree you like from mobx-state-tree,<br>on plain MobX, in under 3 kB.</h3>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/mobx-simple-store"><img src="https://img.shields.io/npm/v/mobx-simple-store?color=2E9E44&labelColor=0D1117" alt="npm version"></a>
@@ -311,32 +311,32 @@ You can avoid much of this in MST: clear the list before you assign different ro
 
 | Time, lower is better | MSS | MST | Faster (95% range) | MobX by hand |
 | --- | ---: | ---: | ---: | ---: |
-| Create 1,000 rows and read them | 32 ms | 87 ms | **MSS 2.7×** (2.6–2.8) | 18 ms |
-| Create 10,000 rows and read them | 226 ms | 614 ms | **MSS 2.7×** (2.7–2.8) | 108 ms |
-| Create 100,000 rows and read them | 2.2 s | 5.2 s | **MSS 2.3×** (2.3–2.4) | 1.0 s |
-| Create 10,000 rows without reading them | 213 ms | 91 ms | **MST 2.3×** (2.2–2.5) | 95 ms |
-| Create 1,000 complex orders (7 models each) and read them | 143 ms | 405 ms | **MSS 2.8×** (2.6–3.6) | 81 ms |
-| Create 10 objects with 1,000 properties and read them | 23 ms | 69 ms | **MSS 3.0×** (2.9–3.1) | 21 ms |
-| Create 20 trees with 100 levels and read them | 20 ms | 38 ms | **MSS 1.9×** (1.9–2.1) | 7.3 ms |
-| Read every property of 10,000 rows | 10 ms | 30 ms | **MSS 3.0×** (2.2–4.2) | 5.3 ms |
-| Change 10,000 rows in one action | 9.0 ms | 40 ms | **MSS 4.5×** (4.1–4.8) | 5.3 ms |
-| Change 10,000 rows, one action each | 9.9 ms | 76 ms | **MSS 7.7×** (7.3–8.6) | 6.1 ms |
-| Run 10,000 async actions | 80 ms | 298 ms | **MSS 3.7×** (3.4–3.8) | 75 ms |
-| Edit two nested values in 1,000 orders | 7.1 ms | 20 ms | **MSS 2.8×** (2.5–2.9) | 4.2 ms |
-| Replace a nested object with JSON in 1,000 orders | 8.5 ms | 39 ms | **MSS 4.6×** (4.3–4.8) | 14 ms |
-| Change 50 rows while a total of 10,000 is observed | 288 ms | 416 ms | **MSS 1.4×** (1.3–1.6) | 164 ms |
-| Change 10,000 rows, each with its own observer | 40 ms | 95 ms | **MSS 2.4×** (1.8–2.6) | 40 ms |
-| Push 10,000 rows, one at a time | 239 ms | 3.0 s | **MSS 12×** (11.3–12.8) | 109 ms |
-| Push 10,000 rows in one call | 202 ms | 546 ms | **MSS 2.7×** (2.6–3.9) | 95 ms |
-| Insert 100 rows at the start of 10,000 | 4.3 ms | 13 ms | **MSS 3.0×** (2.9–3.2) | 1.2 ms |
-| Remove 100 rows from the middle of 10,000 | 0.10 ms | 6.8 ms | **MSS 67×** (55.8–78.6) | 0.044 ms |
-| Filter 10,000 rows down to half | 10 ms | 2.8 s | **MSS 268×** (242.5–275.8) | 5.1 ms |
-| Sort 10,000 rows by price | 64 ms | 5.7 s | **MSS 88×** (74.7–93.6) | 56 ms |
-| Refresh 10,000 rows with JSON where 1% changed | 203 ms | 163 ms | **MST 1.2×** (1.2–1.3) | 87 ms |
-| Assign 10,000 different rows over 10,000 | 203 ms | 6.4 s | **MSS 31×** (25.7–33.5) | 89 ms |
-| The same, clearing the list first | 205 ms | 703 ms | **MSS 3.4×** (2.9–3.6) | 89 ms |
-| Export 10,000 rows to JSON after changing all of them | 24 ms | 51 ms | **MSS 2.1×** (1.9–2.3) | 8.7 ms |
-| Export 10,000 rows to JSON after changing one | 24 ms | 5.3 ms | **MST 4.5×** (4.1–5.0) | 8.5 ms |
+| Create 1,000 rows and read them | 31 ms | 86 ms | **MSS 2.8×** (2.6–2.9) | 17 ms |
+| Create 10,000 rows and read them | 212 ms | 599 ms | **MSS 2.8×** (2.7–2.9) | 104 ms |
+| Create 100,000 rows and read them | 2.1 s | 5.2 s | **MSS 2.5×** (2.4–2.5) | 1.0 s |
+| Create 10,000 rows without reading them | 206 ms | 86 ms | **MST 2.4×** (2.2–2.5) | 95 ms |
+| Create 1,000 complex orders (7 models each) and read them | 134 ms | 386 ms | **MSS 2.9×** (2.8–3.0) | 77 ms |
+| Create 10 objects with 1,000 properties and read them | 23 ms | 66 ms | **MSS 2.9×** (2.9–3.0) | 21 ms |
+| Create 20 trees with 100 levels and read them | 19 ms | 39 ms | **MSS 2.0×** (1.9–2.1) | 7.2 ms |
+| Read every property of 10,000 rows | 9.5 ms | 29 ms | **MSS 3.1×** (2.9–3.4) | 5.2 ms |
+| Change 10,000 rows in one action | 8.1 ms | 40 ms | **MSS 4.9×** (4.3–5.4) | 4.8 ms |
+| Change 10,000 rows, one action each | 9.6 ms | 75 ms | **MSS 7.8×** (7.0–8.3) | 5.3 ms |
+| Run 10,000 async actions | 78 ms | 289 ms | **MSS 3.7×** (3.7–3.8) | 73 ms |
+| Edit two nested values in 1,000 orders | 6.0 ms | 19 ms | **MSS 3.1×** (2.9–3.3) | 3.7 ms |
+| Replace a nested object with JSON in 1,000 orders | 8.8 ms | 37 ms | **MSS 4.3×** (4.1–4.5) | 14 ms |
+| Change 50 rows while a total of 10,000 is observed | 230 ms | 396 ms | **MSS 1.7×** (1.5–1.9) | 142 ms |
+| Change 10,000 rows, each with its own observer | 38 ms | 92 ms | **MSS 2.4×** (2.2–2.6) | 36 ms |
+| Push 10,000 rows, one at a time | 224 ms | 2.9 s | **MSS 13×** (12.6–13.8) | 106 ms |
+| Push 10,000 rows in one call | 193 ms | 537 ms | **MSS 2.8×** (2.8–2.8) | 92 ms |
+| Insert 100 rows at the start of 10,000 | 4.0 ms | 12 ms | **MSS 3.1×** (2.9–3.4) | 1.1 ms |
+| Remove 100 rows from the middle of 10,000 | 0.095 ms | 5.4 ms | **MSS 57×** (51.6–59.1) | 0.042 ms |
+| Filter 10,000 rows down to half | 9.9 ms | 2.7 s | **MSS 276×** (260.0–284.2) | 4.5 ms |
+| Sort 10,000 rows by price | 59 ms | 5.6 s | **MSS 94×** (88.4–97.3) | 51 ms |
+| Refresh 10,000 rows with JSON where 1% changed | 190 ms | 155 ms | **MST 1.2×** (1.2–1.2) | 86 ms |
+| Assign 10,000 different rows over 10,000 | 192 ms | 6.5 s | **MSS 34×** (32.2–34.6) | 87 ms |
+| The same, clearing the list first | 190 ms | 690 ms | **MSS 3.6×** (3.6–3.7) | 86 ms |
+| Export 10,000 rows to JSON after changing all of them | 21 ms | 52 ms | **MSS 2.5×** (2.3–2.6) | 6.6 ms |
+| Export 10,000 rows to JSON after changing one | 21 ms | 4.9 ms | **MST 4.2×** (3.7–5.0) | 7.4 ms |
 
 <!-- /benchmark:time -->
 
@@ -349,10 +349,10 @@ You can avoid much of this in MST: clear the list before you assign different ro
 
 | In development mode | MSS | MST | Faster (95% range) |
 | --- | ---: | ---: | ---: |
-| Create 10,000 rows and read them | 292 ms | 765 ms | **MSS 2.6×** (2.1–3.1) |
-| Change 10,000 rows in one action | 8.5 ms | 45 ms | **MSS 5.2×** (3.4–7.1) |
-| Change 10,000 rows, one action each | 10 ms | 83 ms | **MSS 7.9×** (4.5–9.2) |
-| Refresh 10,000 rows with JSON where 1% changed | 238 ms | 203 ms | **MST 1.2×** (1.1–1.2) |
+| Create 10,000 rows and read them | 272 ms | 757 ms | **MSS 2.8×** (2.7–2.9) |
+| Change 10,000 rows in one action | 8.0 ms | 41 ms | **MSS 5.1×** (4.5–5.9) |
+| Change 10,000 rows, one action each | 10 ms | 79 ms | **MSS 7.6×** (7.3–8.4) |
+| Refresh 10,000 rows with JSON where 1% changed | 223 ms | 199 ms | **MST 1.12×** (1.08–1.14) |
 
 <!-- /benchmark:development -->
 
@@ -366,10 +366,10 @@ You can avoid much of this in MST: clear the list before you assign different ro
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 1,000 rows | 4.5 MB | 7.5 MB | **MSS 1.7×** | 2.6 MB | 2.1 MB |
 | 10,000 rows | 44.8 MB | 73.6 MB | **MSS 1.6×** | 25.7 MB | 20.5 MB |
-| 100,000 rows | 449.5 MB | 734.2 MB | **MSS 1.6×** | 256.2 MB | 206.2 MB |
+| 100,000 rows | 449.1 MB | 734.2 MB | **MSS 1.6×** | 256.2 MB | 206.2 MB |
 | 1,000 complex orders | 25.6 MB | 38.9 MB | **MSS 1.5×** | 14.8 MB | 11.7 MB |
 | 10 objects with 1,000 properties | 2.4 MB | 4.8 MB | **MSS 2.0×** | 4.8 MB | 1.7 MB |
-| 20 trees with 100 levels | 5.5 MB | 5.6 MB | about the same | 1.9 MB | 1.5 MB |
+| 20 trees with 100 levels | 5.5 MB | 5.9 MB | **MSS 1.1×** | 2.1 MB | 1.5 MB |
 
 <!-- /benchmark:memory -->
 
@@ -377,7 +377,7 @@ MST starts lighter because it only creates its own tree nodes at first. Once som
 
 ### Every property type
 
-MSS is ahead or level for every type except `frozen`, where MST is about 2 times faster and uses 2.4 times less memory. MST stores the object as a single value, while MSS makes every object inside it observable, so editing it in place still updates what observes it.
+MSS is ahead or level for every type except `frozen`, where MST is about 2 times faster and uses 2.3 times less memory. MST stores the object as a single value, while MSS makes every object inside it observable, so editing it in place still updates what observes it.
 
 <details>
 <summary><strong>All 13 types</strong></summary>
@@ -388,19 +388,19 @@ MSS is ahead or level for every type except `frozen`, where MST is about 2 times
 
 | Property type | Create and read | Write and read back | Memory | Bytes, MSS / MST |
 | --- | ---: | ---: | ---: | ---: |
-| `string` | **MSS 2.4×** (2.3–2.5) | **MSS 3.3×** (3.2–3.4) | **MSS 1.5×** | 472 / 725 |
-| `number` | **MSS 2.4×** (2.2–3.3) | **MSS 3.3×** (3.2–3.6) | **MSS 1.5×** | 460 / 709 |
-| `boolean` | **MSS 2.4×** (2.3–2.7) | **MSS 3.7×** (3.5–4.0) | **MSS 1.6×** | 441 / 689 |
-| `stringOrNumber` (`union` in MST) | **MSS 2.5×** (1.9–3.2) | **MSS 3.7×** (3.5–4.0) | **MSS 1.5×** | 467 / 717 |
-| `constant` (`frozen` in MST) | **MSS 5.1×** (4.7–6.8) | not writable | **MSS 2.5×** | 285 / 715 |
-| `frozen` | **MST 1.7×** (1.4–2.2) | **MST 2.5×** (2.3–2.8) | **MST 2.4×** | 1,790 / 754 |
-| `maybeNull(string)` | **MSS 2.6×** (1.8–2.8) | **MSS 3.9×** (3.7–4.0) | **MSS 1.5×** | 459 / 709 |
-| `optional(string)` (`maybe` in MST) | **MSS 2.6×** (2.4–3.4) | **MSS 3.7×** (3.6–3.8) | **MSS 1.5×** | 457 / 695 |
-| `model` | **MSS 2.2×** (1.8–2.5) | **MSS 4.5×** (3.6–4.8) | **MSS 1.1×** | 3,244 / 3,573 |
-| `maybeNull(model)` | **MSS 2.3×** (1.5–2.4) | **MSS 2.3×** (2.2–2.7) | about the same | 2,029 / 2,126 |
-| `compose`, with a view and an action | **MSS 1.9×** (1.8–2.0) | **MSS 4.3×** (3.6–4.5) | **MSS 1.1×** | 4,136 / 4,726 |
-| `array(string)` | **MSS 2.9×** (2.3–3.9) | **MSS 7.0×** (6.8–7.2) | **MSS 2.3×** | 1,588 / 3,596 |
-| `array(model)` | **MSS 2.2×** (1.9–2.3) | **MSS 3.6×** (3.5–4.1) | **MSS 1.4×** | 6,489 / 9,086 |
+| `string` | **MSS 2.3×** (2.3–2.4) | **MSS 3.6×** (3.5–3.7) | **MSS 1.5×** | 475 / 724 |
+| `number` | **MSS 2.3×** (2.2–2.3) | **MSS 3.7×** (3.5–3.9) | **MSS 1.5×** | 460 / 707 |
+| `boolean` | **MSS 2.4×** (2.3–2.6) | **MSS 3.8×** (3.7–4.0) | **MSS 1.5×** | 444 / 683 |
+| `stringOrNumber` (`union` in MST) | **MSS 2.5×** (2.4–2.6) | **MSS 3.9×** (3.8–4.1) | **MSS 1.5×** | 467 / 709 |
+| `constant` (`frozen` in MST) | **MSS 4.8×** (4.7–5.0) | not writable | **MSS 2.5×** | 285 / 717 |
+| `frozen` | **MST 1.7×** (1.6–1.7) | **MST 2.5×** (2.5–2.6) | **MST 2.3×** | 1,794 / 765 |
+| `maybeNull(string)` | **MSS 2.7×** (2.5–2.9) | **MSS 4.2×** (4.0–4.4) | **MSS 1.5×** | 460 / 710 |
+| `optional(string)` (`maybe` in MST) | **MSS 2.6×** (2.4–2.7) | **MSS 4.0×** (3.9–4.1) | **MSS 1.5×** | 459 / 710 |
+| `model` | **MSS 2.2×** (2.1–2.2) | **MSS 4.8×** (4.7–5.0) | **MSS 1.1×** | 3,252 / 3,573 |
+| `maybeNull(model)` | **MSS 2.3×** (2.2–2.4) | **MSS 2.6×** (2.5–2.6) | about the same | 2,035 / 2,124 |
+| `compose`, with a view and an action | **MSS 2.0×** (2.0–2.1) | **MSS 4.8×** (4.5–4.9) | **MSS 1.1×** | 4,142 / 4,727 |
+| `array(string)` | **MSS 3.4×** (3.2–3.5) | **MSS 8.1×** (7.8–8.4) | **MSS 2.2×** | 1,593 / 3,580 |
+| `array(model)` | **MSS 2.2×** (2.2–2.2) | **MSS 3.7×** (3.7–3.8) | **MSS 1.4×** | 6,496 / 9,091 |
 
 <!-- /benchmark:kinds -->
 
@@ -412,10 +412,10 @@ MSS is ahead or level for every type except `frozen`, where MST is about 2 times
 
 | Bundle size, without MobX | MSS | MST | Smaller |
 | --- | ---: | ---: | ---: |
-| What a typical store imports, minified | 6.5 kB | 68.3 kB | **MSS 10×** |
-| What a typical store imports, gzip | 2.1 kB | 19.8 kB | **MSS 9.4×** |
-| What a typical store imports, brotli | 1.9 kB | 17.8 kB | **MSS 9.3×** |
-| The whole library, gzip | 2.2 kB | 23.2 kB | **MSS 11×** |
+| What a typical store imports, minified | 6.3 kB | 68.3 kB | **MSS 11×** |
+| What a typical store imports, gzip | 2.4 kB | 19.8 kB | **MSS 8.4×** |
+| What a typical store imports, brotli | 2.2 kB | 17.8 kB | **MSS 8.2×** |
+| The whole library, gzip | 2.5 kB | 23.2 kB | **MSS 9.4×** |
 
 <!-- /benchmark:size -->
 
@@ -427,8 +427,8 @@ Both need MobX, which adds about 12 kB gzipped to MSS and 14 kB to MST, because 
 
 | Type checking 100 models | MSS | MST | Less work |
 | --- | ---: | ---: | ---: |
-| Type instantiations | 70,147 | 73,209 | 4% apart |
-| Time in the checker | 0.87 s | 1.05 s | **MSS 1.2×** (1.1–1.3) |
+| Type instantiations | 70,393 | 73,209 | 4% apart |
+| Time in the checker | 0.84 s | 1.07 s | **MSS 1.3×** (1.2–1.3) |
 
 <!-- /benchmark:types -->
 
@@ -459,7 +459,7 @@ pnpm bench
 **Pros**
 
 - **Fast with a lot of data.** Usually 2 to 5 times faster than MST, and much more when large lists are sorted, filtered or replaced.
-- **Tiny.** About 2 kB gzipped, against about 20 kB, and no dependencies besides MobX.
+- **Tiny.** About 2.4 kB gzipped, against about 20 kB, and no dependencies besides MobX.
 - **Less memory** for data that is on the screen.
 - **Less syntax.** Plain objects with `this`, no `self`, and generator methods instead of `flow`.
 - **Functions see each other** in the same block, in any order, with their types.
@@ -498,7 +498,7 @@ pnpm bench
 - **Slow with large lists.** Sorting or filtering 10,000 stored rows takes seconds.
 - **Slower to write.** Every change goes through the tree, its middleware and its patches, even if you use none of them.
 - **More memory** once the data is read.
-- **About ten times bigger** in the bundle.
+- **About eight times bigger** in the bundle.
 - **More to write.** Every block is a function that takes `self`, async actions need `flow`, and in TypeScript the functions of one block only see each other through `this` or local functions.
 - **Checks are off in production** unless you call them or set `ENABLE_TYPE_CHECK=true`, so what fails in development can pass there.
 - **A tree has rules.** An object can only live in one place, and touching one that was removed logs a warning.

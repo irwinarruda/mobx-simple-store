@@ -6,24 +6,24 @@
 <text x="268" y="14" fill="#E6EAEF" font-size="13" font-weight="400" text-anchor="start">mobx-state-tree</text>
 <text x="0" y="58" fill="#E6EAEF" font-size="15" font-weight="600" text-anchor="start">Bundle size</text>
 <text x="0" y="77" fill="#9BA3AD" font-size="12" font-weight="400" text-anchor="start">What a typical store imports, gzip, without MobX</text>
-<path d="M0 89H31.150396845457763Q35.15039684545776 89 35.15039684545776 93V103Q35.15039684545776 107 31.150396845457763 107H0Z" fill="#4CAF50"/>
-<text x="43.15039684545776" y="103" fill="#E6EAEF" font-size="13" font-weight="600" text-anchor="start">2.1 kB</text>
+<path d="M0 89H35.48789242202113Q39.48789242202113 89 39.48789242202113 93V103Q39.48789242202113 107 35.48789242202113 107H0Z" fill="#4CAF50"/>
+<text x="47.48789242202113" y="103" fill="#E6EAEF" font-size="13" font-weight="600" text-anchor="start">2.4 kB</text>
 <path d="M0 113H326Q330 113 330 117V127Q330 131 326 131H0Z" fill="#9F86F0"/>
 <text x="338" y="127" fill="#E6EAEF" font-size="13" font-weight="600" text-anchor="start">19.8 kB</text>
 <line x1="0" y1="86" x2="0" y2="134" stroke="#30363D"/>
 <text x="480" y="58" fill="#E6EAEF" font-size="15" font-weight="600" text-anchor="start">Memory</text>
 <text x="480" y="77" fill="#9BA3AD" font-size="12" font-weight="400" text-anchor="start">10,000 rows, after they are read</text>
-<path d="M480 89H676.7759467442894Q680.7759467442894 89 680.7759467442894 93V103Q680.7759467442894 107 676.7759467442894 107H480Z" fill="#4CAF50"/>
-<text x="688.7759467442894" y="103" fill="#E6EAEF" font-size="13" font-weight="600" text-anchor="start">44.8 MB</text>
+<path d="M480 89H676.7052611065524Q680.7052611065524 89 680.7052611065524 93V103Q680.7052611065524 107 676.7052611065524 107H480Z" fill="#4CAF50"/>
+<text x="688.7052611065524" y="103" fill="#E6EAEF" font-size="13" font-weight="600" text-anchor="start">44.8 MB</text>
 <path d="M480 113H806Q810 113 810 117V127Q810 131 806 131H480Z" fill="#9F86F0"/>
 <text x="818" y="127" fill="#E6EAEF" font-size="13" font-weight="600" text-anchor="start">73.6 MB</text>
 <line x1="480" y1="86" x2="480" y2="134" stroke="#30363D"/>
 <text x="0" y="190" fill="#E6EAEF" font-size="15" font-weight="600" text-anchor="start">Create</text>
 <text x="0" y="209" fill="#9BA3AD" font-size="12" font-weight="400" text-anchor="start">10,000 rows from JSON, and read them</text>
-<path d="M0 221H117.56041539401345Q121.56041539401345 221 121.56041539401345 225V235Q121.56041539401345 239 117.56041539401345 239H0Z" fill="#4CAF50"/>
-<text x="129.56041539401343" y="235" fill="#E6EAEF" font-size="13" font-weight="600" text-anchor="start">226 ms</text>
+<path d="M0 221H112.98412698412697Q116.98412698412697 221 116.98412698412697 225V235Q116.98412698412697 239 112.98412698412697 239H0Z" fill="#4CAF50"/>
+<text x="124.98412698412697" y="235" fill="#E6EAEF" font-size="13" font-weight="600" text-anchor="start">212 ms</text>
 <path d="M0 245H326Q330 245 330 249V259Q330 263 326 263H0Z" fill="#9F86F0"/>
-<text x="338" y="259" fill="#E6EAEF" font-size="13" font-weight="600" text-anchor="start">614 ms</text>
+<text x="338" y="259" fill="#E6EAEF" font-size="13" font-weight="600" text-anchor="start">599 ms</text>
 <line x1="0" y1="218" x2="0" y2="266" stroke="#30363D"/>
 <text x="480" y="190" fill="#E6EAEF" font-size="15" font-weight="600" text-anchor="start">Redraws after a refresh</text>
 <text x="480" y="209" fill="#9BA3AD" font-size="12" font-weight="400" text-anchor="start">10,000 rows from a server, 100 of them changed</text>
