@@ -6,17 +6,17 @@
 <text x="268" y="14" fill="#E6EAEF" font-size="13" font-weight="400" text-anchor="start">mobx-state-tree</text>
 <text x="0" y="58" fill="#E6EAEF" font-size="15" font-weight="600" text-anchor="start">Bundle size</text>
 <text x="0" y="77" fill="#9BA3AD" font-size="12" font-weight="400" text-anchor="start">What a typical store imports, gzip, without MobX</text>
-<path d="M0 89H35.48789242202113Q39.48789242202113 89 39.48789242202113 93V103Q39.48789242202113 107 35.48789242202113 107H0Z" fill="#4CAF50"/>
-<text x="47.48789242202113" y="103" fill="#E6EAEF" font-size="13" font-weight="600" text-anchor="start">2.4 kB</text>
+<path d="M0 89H36.422122238511704Q40.422122238511704 89 40.422122238511704 93V103Q40.422122238511704 107 36.422122238511704 107H0Z" fill="#4CAF50"/>
+<text x="48.422122238511704" y="103" fill="#E6EAEF" font-size="13" font-weight="600" text-anchor="start">2.4 kB</text>
 <path d="M0 113H326Q330 113 330 117V127Q330 131 326 131H0Z" fill="#9F86F0"/>
 <text x="338" y="127" fill="#E6EAEF" font-size="13" font-weight="600" text-anchor="start">19.8 kB</text>
 <line x1="0" y1="86" x2="0" y2="134" stroke="#30363D"/>
 <text x="480" y="58" fill="#E6EAEF" font-size="15" font-weight="600" text-anchor="start">Memory</text>
 <text x="480" y="77" fill="#9BA3AD" font-size="12" font-weight="400" text-anchor="start">10,000 rows, after they are read</text>
-<path d="M480 89H676.7052611065524Q680.7052611065524 89 680.7052611065524 93V103Q680.7052611065524 107 676.7052611065524 107H480Z" fill="#4CAF50"/>
-<text x="688.7052611065524" y="103" fill="#E6EAEF" font-size="13" font-weight="600" text-anchor="start">44.8 MB</text>
+<path d="M480 89H676.4843883069012Q680.4843883069012 89 680.4843883069012 93V103Q680.4843883069012 107 676.4843883069012 107H480Z" fill="#4CAF50"/>
+<text x="688.4843883069012" y="103" fill="#E6EAEF" font-size="13" font-weight="600" text-anchor="start">44.8 MB</text>
 <path d="M480 113H806Q810 113 810 117V127Q810 131 806 131H480Z" fill="#9F86F0"/>
-<text x="818" y="127" fill="#E6EAEF" font-size="13" font-weight="600" text-anchor="start">73.6 MB</text>
+<text x="818" y="127" fill="#E6EAEF" font-size="13" font-weight="600" text-anchor="start">73.7 MB</text>
 <line x1="480" y1="86" x2="480" y2="134" stroke="#30363D"/>
 <text x="0" y="190" fill="#E6EAEF" font-size="15" font-weight="600" text-anchor="start">Create</text>
 <text x="0" y="209" fill="#9BA3AD" font-size="12" font-weight="400" text-anchor="start">10,000 rows from JSON, and read them</text>

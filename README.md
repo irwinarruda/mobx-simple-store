@@ -365,11 +365,11 @@ You can avoid much of this in MST: clear the list before you assign different ro
 | Heap in use, lower is better | MSS | MST | Smaller | MST, unread | MobX by hand |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 1,000 rows | 4.5 MB | 7.5 MB | **MSS 1.7×** | 2.6 MB | 2.1 MB |
-| 10,000 rows | 44.8 MB | 73.6 MB | **MSS 1.6×** | 25.7 MB | 20.5 MB |
-| 100,000 rows | 449.1 MB | 734.2 MB | **MSS 1.6×** | 256.2 MB | 206.2 MB |
+| 10,000 rows | 44.8 MB | 73.7 MB | **MSS 1.6×** | 25.7 MB | 20.5 MB |
+| 100,000 rows | 449.4 MB | 734.2 MB | **MSS 1.6×** | 256.2 MB | 206.3 MB |
 | 1,000 complex orders | 25.6 MB | 38.9 MB | **MSS 1.5×** | 14.8 MB | 11.7 MB |
 | 10 objects with 1,000 properties | 2.4 MB | 4.8 MB | **MSS 2.0×** | 4.8 MB | 1.7 MB |
-| 20 trees with 100 levels | 5.5 MB | 5.9 MB | **MSS 1.1×** | 2.1 MB | 1.5 MB |
+| 20 trees with 100 levels | 5.5 MB | 5.8 MB | **MSS 1.1×** | 2.1 MB | 1.5 MB |
 
 <!-- /benchmark:memory -->
 
@@ -377,7 +377,7 @@ MST starts lighter because it only creates its own tree nodes at first. Once som
 
 ### Every property type
 
-MSS is ahead or level for every type except `frozen`, where MST is about 2 times faster and uses 2.3 times less memory. MST stores the object as a single value, while MSS makes every object inside it observable, so editing it in place still updates what observes it.
+MSS is ahead or level for every type. `frozen` holds the object you give it as a single value in both libraries, so what is inside it costs nothing extra.
 
 <details>
 <summary><strong>All 13 types</strong></summary>
@@ -388,18 +388,18 @@ MSS is ahead or level for every type except `frozen`, where MST is about 2 times
 
 | Property type | Create and read | Write and read back | Memory | Bytes, MSS / MST |
 | --- | ---: | ---: | ---: | ---: |
-| `string` | **MSS 2.3×** (2.3–2.4) | **MSS 3.6×** (3.5–3.7) | **MSS 1.5×** | 475 / 724 |
-| `number` | **MSS 2.3×** (2.2–2.3) | **MSS 3.7×** (3.5–3.9) | **MSS 1.5×** | 460 / 707 |
-| `boolean` | **MSS 2.4×** (2.3–2.6) | **MSS 3.8×** (3.7–4.0) | **MSS 1.5×** | 444 / 683 |
-| `stringOrNumber` (`union` in MST) | **MSS 2.5×** (2.4–2.6) | **MSS 3.9×** (3.8–4.1) | **MSS 1.5×** | 467 / 709 |
-| `constant` (`frozen` in MST) | **MSS 4.8×** (4.7–5.0) | not writable | **MSS 2.5×** | 285 / 717 |
-| `frozen` | **MST 1.7×** (1.6–1.7) | **MST 2.5×** (2.5–2.6) | **MST 2.3×** | 1,794 / 765 |
-| `maybeNull(string)` | **MSS 2.7×** (2.5–2.9) | **MSS 4.2×** (4.0–4.4) | **MSS 1.5×** | 460 / 710 |
-| `optional(string)` (`maybe` in MST) | **MSS 2.6×** (2.4–2.7) | **MSS 4.0×** (3.9–4.1) | **MSS 1.5×** | 459 / 710 |
+| `string` | **MSS 2.3×** (2.3–2.4) | **MSS 3.6×** (3.5–3.7) | **MSS 1.5×** | 473 / 716 |
+| `number` | **MSS 2.3×** (2.2–2.3) | **MSS 3.7×** (3.5–3.9) | **MSS 1.6×** | 456 / 709 |
+| `boolean` | **MSS 2.4×** (2.3–2.6) | **MSS 3.8×** (3.7–4.0) | **MSS 1.6×** | 444 / 692 |
+| `stringOrNumber` (`union` in MST) | **MSS 2.5×** (2.4–2.6) | **MSS 3.9×** (3.8–4.1) | **MSS 1.5×** | 465 / 699 |
+| `constant` (`frozen` in MST) | **MSS 4.8×** (4.7–5.0) | not writable | **MSS 2.5×** | 285 / 715 |
+| `frozen` | **MSS 2.2×** (2.2–2.4) | **MSS 3.8×** (3.7–3.9) | **MSS 1.5×** | 516 / 762 |
+| `maybeNull(string)` | **MSS 2.7×** (2.5–2.9) | **MSS 4.2×** (4.0–4.4) | **MSS 1.6×** | 456 / 710 |
+| `optional(string)` (`maybe` in MST) | **MSS 2.6×** (2.4–2.7) | **MSS 4.0×** (3.9–4.1) | **MSS 1.5×** | 459 / 709 |
 | `model` | **MSS 2.2×** (2.1–2.2) | **MSS 4.8×** (4.7–5.0) | **MSS 1.1×** | 3,252 / 3,573 |
-| `maybeNull(model)` | **MSS 2.3×** (2.2–2.4) | **MSS 2.6×** (2.5–2.6) | about the same | 2,035 / 2,124 |
-| `compose`, with a view and an action | **MSS 2.0×** (2.0–2.1) | **MSS 4.8×** (4.5–4.9) | **MSS 1.1×** | 4,142 / 4,727 |
-| `array(string)` | **MSS 3.4×** (3.2–3.5) | **MSS 8.1×** (7.8–8.4) | **MSS 2.2×** | 1,593 / 3,580 |
+| `maybeNull(model)` | **MSS 2.3×** (2.2–2.4) | **MSS 2.6×** (2.5–2.6) | about the same | 2,035 / 2,122 |
+| `compose`, with a view and an action | **MSS 2.0×** (2.0–2.1) | **MSS 4.8×** (4.5–4.9) | **MSS 1.1×** | 4,146 / 4,720 |
+| `array(string)` | **MSS 3.4×** (3.2–3.5) | **MSS 8.1×** (7.8–8.4) | **MSS 2.3×** | 1,589 / 3,596 |
 | `array(model)` | **MSS 2.2×** (2.2–2.2) | **MSS 3.7×** (3.7–3.8) | **MSS 1.4×** | 6,496 / 9,091 |
 
 <!-- /benchmark:kinds -->
@@ -412,10 +412,10 @@ MSS is ahead or level for every type except `frozen`, where MST is about 2 times
 
 | Bundle size, without MobX | MSS | MST | Smaller |
 | --- | ---: | ---: | ---: |
-| What a typical store imports, minified | 6.3 kB | 68.3 kB | **MSS 11×** |
-| What a typical store imports, gzip | 2.4 kB | 19.8 kB | **MSS 8.4×** |
-| What a typical store imports, brotli | 2.2 kB | 17.8 kB | **MSS 8.2×** |
-| The whole library, gzip | 2.5 kB | 23.2 kB | **MSS 9.4×** |
+| What a typical store imports, minified | 6.4 kB | 68.3 kB | **MSS 11×** |
+| What a typical store imports, gzip | 2.4 kB | 19.8 kB | **MSS 8.2×** |
+| What a typical store imports, brotli | 2.2 kB | 17.8 kB | **MSS 8.0×** |
+| The whole library, gzip | 2.5 kB | 23.2 kB | **MSS 9.2×** |
 
 <!-- /benchmark:size -->
 
