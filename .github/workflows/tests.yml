@@ -1,25 +1,146 @@
 name: Run Tests
 
-on: [push]
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
     name: Run Unit Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # To read the gates of the last run on main
+      actions: read
+
     steps:
       - name: Checkout code
-        uses: actions/checkout@v2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Install Node.js
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          registry-url: https://registry.npmjs.org
           node-version: 24
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v2
-        with:
-          version: 9.0.6
-          run_install: false
+
+      # Node comes with corepack, which installs the pnpm that package.json asks for
       - name: Install packages
-        run: pnpm install
-      - name: Test package
+        id: install
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+
+      # Each check runs even when one before it failed, so one push shows all of them
+      - name: Lint and format
+        id: lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm lint
+
+      - name: Build
+        id: build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm build
+
+      - name: Types
+        id: typecheck
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm typecheck
+
+      - name: Tests
+        id: tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm test
+
+      - name: Tests on the oldest MobX
+        id: tests-mobx-6
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm test:mobx-6
+
+      - name: Tests of the gates
+        id: tests-gates
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm test:gates
+
+      # What it measures: scripts/gates/budgets.ts. A gate that fails says how to raise its limit.
+      - name: Quality gates
+        id: gates
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node scripts/gates/check-gates.ts
+
+      - name: Get the gates of main
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          run=$(gh run list --workflow tests.yml --branch main --event push --status success --limit 1 --json databaseId --jq '.[].databaseId')
+          if [ -n "$run" ]; then gh run download "$run" --name quality-report --dir main-report; fi
+
+      - name: Write the report
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          STEPS: ${{ toJSON(steps) }}
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          mkdir -p quality-report
+          node scripts/gates/write-report.ts quality-report/report.md quality-report/gates.json main-report/gates.json
+          cat quality-report/report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the report
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: quality-report
+          path: quality-report
+          overwrite: true
+
+  # One comment, updated on every push. This is the only job that can write to the pull
+  # request, and it runs no code from the repository: it posts the file of the job above.
+  # A fork gets a read-only token, so its report stays in the summary of the run.
+  comment:
+    name: Report on the pull request
+    needs: test
+    if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+
+    steps:
+      - name: Download the report
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: quality-report
+
+      - name: Create or update the comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+          COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: |
+          head=$(gh api "repos/$REPO/pulls/$PULL_REQUEST" --jq .head.sha)
+          if [ "$head" != "$COMMIT" ]; then
+            echo "::notice::A newer push replaced this one, so its own run will report."
+            exit 0
+          fi
+          marker=$(head -n 1 report.md)
+          id=$(gh api --paginate "repos/$REPO/issues/$PULL_REQUEST/comments?per_page=100" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | head -n 1)
+          if [ -n "$id" ]; then
+            gh api --silent --method PATCH "repos/$REPO/issues/comments/$id" -F body=@report.md
+          else
+            gh api --silent --method POST "repos/$REPO/issues/$PULL_REQUEST/comments" -F body=@report.md
+          fi

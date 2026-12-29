@@ -535,7 +535,7 @@ I want to keep this library small. MST is more popular and better maintained, an
 - [x] `.toJS` on models and arrays
 - [ ] `types.enum`
 - [ ] `types.map`
-- [ ] prettier and eslint
+- [x] lint and format, with Biome
 - [ ] compatibility with mobx-state-tree through `types.frozen`
 
 ## Contributing
@@ -546,8 +546,12 @@ Issues and pull requests are welcome. You need Node 24 and pnpm 9:
 pnpm install
 pnpm test
 pnpm dev     # the library and the sandbox, rebuilt as you edit
+pnpm lint:fix
+pnpm gates   # tests, build and quality gates, in under a minute
 pnpm bench   # every benchmark; about an hour, so leave the machine alone
 ```
+
+Every pull request gets a comment with its quality gates: bundle size, memory, rows drawn again, TypeScript work, lines and complexity of the code, and branches without a test, each next to its value on `main`. Speed is not one of them, because the machines that run them are never equally fast. When a gate fails, it says what it protects and how to accept the change on purpose. The limits are in [`scripts/gates/budgets.ts`](scripts/gates/budgets.ts).
 
 ## License
 
