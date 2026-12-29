@@ -1,54 +1,163 @@
-# <img src="./assets/mss-logo.svg" height="50pd" align="center" /> Mobx Simple Store
+<p align="center">
+  <img src="assets/mss-logo.svg" alt="MSS" width="112">
+</p>
 
-[![npm version](https://badge.fury.io/js/mobx-simple-store.svg)](https://badge.fury.io/js/mobx-simple-store)
+<h1 align="center">Mobx Simple Store</h1>
 
-Mobx Simple Store (also MSS) is a wrapper around Mobx designed to create a reactive state tree store with an opinionated structure and setters that can read JSON objects.
+<h3 align="center">The model tree you like from mobx-state-tree,<br>on plain MobX, in under 3 kB.</h3>
 
-## Mobx Simple Store vs Mobx State Tree
+<p align="center">
+  <a href="https://www.npmjs.com/package/mobx-simple-store"><img src="https://img.shields.io/npm/v/mobx-simple-store?color=2E9E44&labelColor=0D1117" alt="npm version"></a>
+  <a href="https://github.com/irwinarruda/mobx-simple-store/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/irwinarruda/mobx-simple-store/tests.yml?branch=main&label=tests&labelColor=0D1117" alt="Test status"></a>
+  <a href="License"><img src="https://img.shields.io/badge/license-MIT-2E9E44?labelColor=0D1117" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/MobX-6%20%C2%B7%207-E6EAEF?labelColor=0D1117" alt="MobX 6 and 7">
+</p>
 
-As a heavy user of [Mobx State Tree (MST)](https://mobx-state-tree.js.org/intro/welcome), I loved using it. The State Tree along with the `types.model` structure boosted my productivity a lot. One of the only problems with **MST** is its low performance when handling large datasets. These are described at https://github.com/mobxjs/mobx-state-tree/issues/1683 and https://github.com/mobxjs/mobx-state-tree/issues/440.
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#the-same-store-in-both">Syntax</a> ·
+  <a href="#guide">Guide</a> ·
+  <a href="#benchmarks">Benchmarks</a> ·
+  <a href="#pros-and-cons">Pros and cons</a> ·
+  <a href="#coming-from-mobx-state-tree">Coming from MST</a>
+</p>
 
-It was clear that those were **MST** problems and not Mobx specific. Because of that I created **MSS** to be a close enouth alternative to **MST** but removed some of the features that cause those performance issues. Here is a list of differences between **MSS** and **MST**.
+<p align="center">
+  <img src="assets/benchmark-overview-dark.svg#gh-dark-mode-only" alt="Four comparisons of mobx-simple-store and mobx-state-tree. MSS is smaller, and for 10,000 rows that are created and read it is faster and uses less memory. MST redraws 100 rows after a refresh where MSS redraws all 10,000." width="860">
+  <img src="assets/benchmark-overview-light.svg#gh-light-mode-only" alt="Four comparisons of mobx-simple-store and mobx-state-tree. MSS is smaller, and for 10,000 rows that are created and read it is faster and uses less memory. MST redraws 100 rows after a refresh where MSS redraws all 10,000." width="860">
+</p>
 
-- **MSS** creates actions and views via `this` while **MST** creates them using the action binding with `self`.
-- **MSS** does not have runtime type checking as **MST** does.
-- **MSS** does not have snapshots or use of any reactions built into the library as **MST** does.
-- **MSS** nodes don't know about parent nodes as **MST** does.
+Mobx Simple Store (MSS) is a small layer on top of [MobX](https://mobx.js.org). You describe your data once with `types.model`, and you get a reactive store that takes plain JSON, gives plain JSON back, and has its TypeScript types worked out for you.
 
-## Key features and concepts
+I was a heavy user of [mobx-state-tree](https://mobx-state-tree.js.org/intro/welcome) (MST) and loved how it organizes a store. What I did not love was how it slows down with a lot of data ([#1683](https://github.com/mobxjs/mobx-state-tree/issues/1683), [#440](https://github.com/mobxjs/mobx-state-tree/issues/440)). MobX itself was not the problem, so MSS keeps the part I used every day and leaves out the rest: snapshots, patches, runtime type checks and a tree that knows its parents.
 
-Not all **MST** features are integrated into **MSS**. I created this library to suit my current workflow the best. Here are some core features and concepts that I used to tailor **MSS**.
+You give up real features for that, and MST is still faster at some things. Both are [measured](#benchmarks) and [listed](#pros-and-cons) below.
 
-### Model
+## Install
 
-Instead of needing a package like [Zod](https://zod.dev/) or to create classes to handle objects. With the `state-tree` model, it's possible to declare an object that not only has well-parsed types but is also fully reactive.
-
-```ts
-import { types, ParseJSON, ParseModel } from "mobx-simple-store";
-
-const Car = types.model({
-  // MobX Observables
-  name: types.string,
-  price: types.number,
-  hasDiscount: types.boolean,
-  saleInformation: types.maybeNull(types.string),
-});
-
-interface ICar extends ParseJSON<typeof Car> {}
-/**
-  Output
-  interface ICar {
-    name: string;
-    price: number;
-    hasDiscount: boolean;
-    saleInformation?: string;
-  }
- */
+```sh
+npm install mobx mobx-simple-store
 ```
 
-### Actions and views
+```ts
+import { types } from "mobx-simple-store";
 
-Functions and views can use each other through `this`, in any order, even inside the same block. `.actions()` and `.views()` return a new model, so always use the returned one.
+const Counter = types.model({ count: types.number }).actions({
+  increment() {
+    this.count++;
+  },
+});
+
+const counter = Counter.create({ count: 0 });
+counter.increment(); // anything that observes counter.count runs again
+```
+
+## The same store in both
+
+**With mobx-state-tree**
+
+```ts
+const Car = types
+  .model({
+    name: types.string,
+    price: types.number,
+    discount: types.maybeNull(types.number),
+  })
+  .views((self) => ({
+    get finalPrice() {
+      return self.price - (self.discount ?? 0);
+    },
+  }))
+  .actions((self) => ({
+    setPrice(price: number) {
+      self.price = price;
+    },
+  }));
+
+const Garage = types
+  .model({ cars: types.array(Car) })
+  .actions((self) => ({
+    fetchCars: flow(function* () {
+      self.cars = cast(yield* toGenerator(api.getCars()));
+    }),
+  }));
+```
+
+**With mobx-simple-store**
+
+```ts
+const Car = types
+  .model({
+    name: types.string,
+    price: types.number,
+    discount: types.maybeNull(types.number),
+  })
+  .views({
+    get finalPrice() {
+      return this.price - (this.discount ?? 0);
+    },
+  })
+  .actions({
+    setPrice(price: number) {
+      this.price = price;
+    },
+  });
+
+const Garage = types.model({ cars: types.array(Car) }).actions({
+  *fetchCars() {
+    this.cars = cast(yield* toGenerator(api.getCars()));
+  },
+});
+```
+
+The models read the same. The functions are plain objects that use `this`, so there is no `self` to pass around, and an async action is a generator method with nothing to wrap it in.
+
+## Guide
+
+### Models
+
+A model describes the data. `create` takes JSON in that shape and returns a store.
+
+```ts
+import { types, type ParseJSON, type ParseModel } from "mobx-simple-store";
+
+const Car = types.model({
+  name: types.string,
+  price: types.number,
+  tags: types.array(types.string),
+  note: types.maybeNull(types.string),
+});
+
+type CarJSON = ParseJSON<typeof Car>; // the plain data
+type CarModel = ParseModel<typeof Car>; // the store, with views and actions
+
+const car = Car.create({ name: "Fusca", price: 9000, tags: ["blue"] });
+car.toJS!(); // back to plain JSON. It is always there, the ! is only for TypeScript
+```
+
+| Type | What it holds |
+| --- | --- |
+| `types.string`, `types.number`, `types.boolean` | A value |
+| `types.stringOrNumber` | Either one, for ids that come both ways |
+| `types.model({ … })` | Another model |
+| `types.array(type)` | A list of values or models |
+| `types.maybeNull(type)` | The type, `null` or `undefined` |
+| `types.optional(type)` | The type or `undefined` |
+| `types.frozen<T>()` | Any value except `null` or `undefined`, with the TypeScript type you give it |
+| `types.constant<T>()` | A value that MobX does not observe |
+| `types.compose(A, B, …)` | One model with everything from the others |
+
+Creating a model without required data throws, with the path to it: `[mobx-simple-store] Error at /cars[0]: Missing data for property "price"`. Writing incomplete JSON over a model throws the same way, and that model keeps its old values. If the missing data is in a nested model, what was written before it stays.
+
+What a write does depends on what you give it:
+
+- **Plain JSON** updates the model that is already there, so whoever holds it sees the new values. A list keeps being the same list, with new models inside.
+- **A model or list from a store** is copied into a new one. That is why swapping works: `[list[0], list[1]] = [list[1], list[0]]`.
+- **A reordered or filtered list** assigned back to itself keeps the same models.
+
+### Views and actions
+
+Views are getters that MobX caches while something observes them. A view can also be a function with arguments, which is reactive but not cached. Actions change the state. Functions can use each other through `this`, in any order, even inside the same block.
 
 ```ts
 const Counter = types.model({ count: types.number });
@@ -68,151 +177,383 @@ const DoubleCounter = Counter.views({
 // Counter still has no actions or views
 ```
 
-TypeScript needs some help in two cases:
+`.views()` and `.actions()` return a new model, so always use the returned one.
+
+TypeScript needs some help in three cases:
 
 - A function that sometimes returns `this`, or returns a copy like `{ ...this }`, needs an explicit return type.
 - If a callback argument inside a getter is an implicit `any`, move the getter to its own `.views` block or give it a return type.
+- Assigning JSON to a model that has views or actions needs `cast(json)`, because the JSON has neither. `push` takes JSON as it is.
 
-### Controller
+### Async actions
 
-Usually, **Models** don't have `actions/functions` in my workflows, but we can use the **Controller** pattern to handle them. The **Controller** is meant to control the UI.
+Write a generator and call it as an async function. Every step after a `yield*` is still inside the action, and `toGenerator` keeps the type of the promise.
 
 ```ts
-import { types, ParseJSON, ParseModel } from "mobx-simple-store";
+import { cast, toGenerator, types } from "mobx-simple-store";
 
-const CarCtrl = types
-  // MobX Observables
-  .model({
-    cars: types.array(Car),
-    loading: types.boolean,
-  })
-  // MobX Actions
+const Garage = types
+  .model({ cars: types.array(Car), loading: types.boolean })
   .actions({
     *fetchCars() {
-      const cars = yield* carDataFromBackend();
-      this.cars = cars;
-    },
-    setLoading(loading: boolean) {
-      this.loading = loading;
+      this.loading = true;
+      try {
+        this.cars = cast(yield* toGenerator(api.getCars()));
+      } finally {
+        this.loading = false;
+      }
     },
   });
+
+const garage = Garage.create({ cars: [], loading: false });
+await garage.fetchCars();
 ```
 
 ### Composition
 
-It's also possible to create `util` **Models** to compose the controller, making the code more reusable.
+Small models can hold what many stores repeat, and `types.compose` puts them together.
 
 ```ts
-import { types } from "mobx-simple-store";
+const Loading = types.model({ loading: types.boolean }).actions({
+  setLoading(loading: boolean) {
+    this.loading = loading;
+  },
+});
 
-const Loading = types
-  .model({
-    loading: types.boolean,
-  })
-  .actions({
-    setLoading(loading: boolean) {
-      this.loading = loading;
-    },
-  });
-
-const CarCtrl = types
-  .compose(
-    Loading,
-    types.model({
-      cars: types.array(Car),
-      loading: types.boolean,
-    })
-  )
+const Garage = types
+  .compose(Loading, types.model({ cars: types.array(Car) }))
   .actions({
     *fetchCars() {
+      this.setLoading(true);
       try {
-        this.setLoading(true);
-        const cars = yield* carDataFromBackend();
-        this.cars = cars;
-      } catch() {} finally {
+        this.cars = cast(yield* toGenerator(api.getCars()));
+      } finally {
         this.setLoading(false);
       }
     },
   });
 ```
 
-## Examples
+I keep data models without actions and put the actions in a **controller**, a model like `Garage` that holds the data and drives one part of the UI.
 
-### Basic implementation
+### One store for the app
+
+`createStore` returns a function that creates the store the first time it is called and gives the same one back after that.
 
 ```ts
-import { toGenerator, types, createStore } from "mobx-simple-store";
+import { createStore } from "mobx-simple-store";
 
-const Loading = types
-  .model({
-    loading: types.boolean,
-  })
-  .actions({
-    setLoading(val: boolean) {
-      this.loading = val;
-    },
-  });
-
-const CounterStore = types
-  .compose(
-    Loading,
-    types.model({
-      count1: types.number,
-      count2: types.number,
-      countArr: types.maybeNull(types.array(types.string)),
-    }),
-  )
-  .views({
-    get sumCount() {
-      return this.count1 + this.count2;
-    },
-  })
-  .actions({
-    incrementCount1() {
-      this.count1++;
-    },
-  })
-  .actions({
-    *asyncIncrementCount() {
-      this.loading = true;
-      this.count1 = 5;
-      yield* toGenerator(delay(3000));
-      this.loading = false;
-      this.count1 = 10;
-      return 10;
-    },
-    incrementCount2() {
-      this.count2++;
-    },
-    setDataArr(data: any) {
-      this.countArr = data;
-    },
-  });
-
-const useCounterStore = createStore({
-  model: CounterStore,
-  initialData: {
-    count1: 0,
-    count2: 0,
-    countArr: undefined,
-  },
-  windowPropertyName: "counterStore",
+export const useGarage = createStore({
+  model: Garage,
+  initialData: { cars: [], loading: false },
+  windowPropertyName: "garage", // optional: window.garage, to look at it in the console
 });
-
-const counterStore = useCounterStore();
 ```
 
-For more examples, check `packages/sandbox`
+With React, wrap the component in `observer` from [`mobx-react-lite`](https://github.com/mobxjs/mobx/tree/main/packages/mobx-react-lite), and it draws again when the data it reads changes:
 
-## TODOS
+```tsx
+import { observer } from "mobx-react-lite";
 
-This is the list of things I want to do with this libary. I don't want to go too far because I know that mobx-state-tree is going to fix it's performance issues and it's a more popular and well maintained package.
+export const Cars = observer(() => {
+  const garage = useGarage();
+  return (
+    <button onClick={() => garage.fetchCars()}>
+      {garage.loading ? "Loading…" : `${garage.cars.length} cars`}
+    </button>
+  );
+});
+```
 
-- [x] add unit tests for the project
-- [x] add `types.constant`
-- [x] add `types.frozen`
-- [ ] add `types.enum`
-- [ ] add `types.map`
-- [x] add to models and types the `.toJS` method to better debugg
-- [ ] add prettier and eslint to the codebase
-- [ ] compatibility with mobx-state-tre via `types.frozen`
+[`packages/sandbox`](packages/sandbox) has a small app.
+
+## Benchmarks
+
+Both libraries run the same stores, the same data and the same tasks, and a check proves that they end with the same result before anything is timed. A third version, written by hand with MobX classes and no library, shows how much of each number is MobX itself.
+
+<!-- benchmark:environment -->
+
+Measured on 2026-12-29 with mobx-simple-store 1.7.0, mobx-state-tree 9.0.5, MobX 7.1.9, TypeScript 6.0.3 and Node 24.24.0, on a 2-core Neoverse-N1 (linux arm64).
+
+<!-- /benchmark:environment -->
+
+<!-- benchmark:summary -->
+
+Of 26 tasks, MSS is faster in **23** and MST in **3**.
+
+<!-- /benchmark:summary -->
+
+- **MSS is usually 2 to 5 times faster.** Sorting, filtering and replacing large lists is where MST falls far behind.
+- **MST is faster** at creating rows nobody reads, at exporting JSON after a small change and, by a little, at refreshing a list where few rows changed.
+- **MST redraws far less.** After a refresh where 100 of 10,000 rows changed, a UI draws 100 rows again with MST and all 10,000 with MSS. On a screen, that can matter more than everything else here.
+- **MSS uses about 40% less memory** for a list you read. For one you never read, it uses about 1.7 times more.
+- **MobX by hand beats both** in almost everything. MSS costs about twice as much to create and keep a list, so it still has room to improve.
+
+### Speed
+
+<p align="center">
+  <img src="assets/benchmark-speed-dark.svg#gh-dark-mode-only" alt="How many times faster each library is, task by task. MSS is ahead in most, usually by 2 to 5 times, and by far more when large lists are sorted or filtered. MST is ahead when rows are created and never read, when a list is refreshed with few changes, and when JSON is exported after one change." width="860">
+  <img src="assets/benchmark-speed-light.svg#gh-light-mode-only" alt="How many times faster each library is, task by task. MSS is ahead in most, usually by 2 to 5 times, and by far more when large lists are sorted or filtered. MST is ahead when rows are created and never read, when a list is refreshed with few changes, and when JSON is exported after one change." width="860">
+</p>
+
+Each line to the right is ten times faster than the one before. The thin line on each bar is its 95% range: how much the result moves with the noise between runs.
+
+**Where MST falls behind.** When you assign a sorted or filtered list, MST searches the old items one by one to find the match for each new one, so twice the rows is about four times the work. Pushing one at a time, or assigning different rows, is slow for another reason: each write copies the whole list of children. MSS only asks whether an item is already one of its models. If it is, it stays; if not, a new one is created.
+
+You can avoid much of this in MST: clear the list before you assign different rows, and sort in a view instead of reordering the stored list.
+
+**Where MST is ahead.** It does not build the MobX object of a row until something reads it, it matches rows by identifier on a refresh and only touches what changed, and it keeps the JSON it exported and reuses every part that is still valid. MSS does all of that work again each time.
+
+<details>
+<summary><strong>Every time, with its 95% range</strong></summary>
+
+<!-- benchmark:time -->
+
+| Time, lower is better | MSS | MST | Faster (95% range) | MobX by hand |
+| --- | ---: | ---: | ---: | ---: |
+| Create 1,000 rows and read them | 31 ms | 86 ms | **MSS 2.8×** (2.6–2.9) | 17 ms |
+| Create 10,000 rows and read them | 212 ms | 599 ms | **MSS 2.8×** (2.7–2.9) | 104 ms |
+| Create 100,000 rows and read them | 2.1 s | 5.2 s | **MSS 2.5×** (2.4–2.5) | 1.0 s |
+| Create 10,000 rows without reading them | 206 ms | 86 ms | **MST 2.4×** (2.2–2.5) | 95 ms |
+| Create 1,000 complex orders (7 models each) and read them | 134 ms | 386 ms | **MSS 2.9×** (2.8–3.0) | 77 ms |
+| Create 10 objects with 1,000 properties and read them | 23 ms | 66 ms | **MSS 2.9×** (2.9–3.0) | 21 ms |
+| Create 20 trees with 100 levels and read them | 19 ms | 39 ms | **MSS 2.0×** (1.9–2.1) | 7.2 ms |
+| Read every property of 10,000 rows | 9.5 ms | 29 ms | **MSS 3.1×** (2.9–3.4) | 5.2 ms |
+| Change 10,000 rows in one action | 8.1 ms | 40 ms | **MSS 4.9×** (4.3–5.4) | 4.8 ms |
+| Change 10,000 rows, one action each | 9.6 ms | 75 ms | **MSS 7.8×** (7.0–8.3) | 5.3 ms |
+| Run 10,000 async actions | 78 ms | 289 ms | **MSS 3.7×** (3.7–3.8) | 73 ms |
+| Edit two nested values in 1,000 orders | 6.0 ms | 19 ms | **MSS 3.1×** (2.9–3.3) | 3.7 ms |
+| Replace a nested object with JSON in 1,000 orders | 8.8 ms | 37 ms | **MSS 4.3×** (4.1–4.5) | 14 ms |
+| Change 50 rows while a total of 10,000 is observed | 230 ms | 396 ms | **MSS 1.7×** (1.5–1.9) | 142 ms |
+| Change 10,000 rows, each with its own observer | 38 ms | 92 ms | **MSS 2.4×** (2.2–2.6) | 36 ms |
+| Push 10,000 rows, one at a time | 224 ms | 2.9 s | **MSS 13×** (12.6–13.8) | 106 ms |
+| Push 10,000 rows in one call | 193 ms | 537 ms | **MSS 2.8×** (2.8–2.8) | 92 ms |
+| Insert 100 rows at the start of 10,000 | 4.0 ms | 12 ms | **MSS 3.1×** (2.9–3.4) | 1.1 ms |
+| Remove 100 rows from the middle of 10,000 | 0.095 ms | 5.4 ms | **MSS 57×** (51.6–59.1) | 0.042 ms |
+| Filter 10,000 rows down to half | 9.9 ms | 2.7 s | **MSS 276×** (260.0–284.2) | 4.5 ms |
+| Sort 10,000 rows by price | 59 ms | 5.6 s | **MSS 94×** (88.4–97.3) | 51 ms |
+| Refresh 10,000 rows with JSON where 1% changed | 190 ms | 155 ms | **MST 1.2×** (1.2–1.2) | 86 ms |
+| Assign 10,000 different rows over 10,000 | 192 ms | 6.5 s | **MSS 34×** (32.2–34.6) | 87 ms |
+| The same, clearing the list first | 190 ms | 690 ms | **MSS 3.6×** (3.6–3.7) | 86 ms |
+| Export 10,000 rows to JSON after changing all of them | 21 ms | 52 ms | **MSS 2.5×** (2.3–2.6) | 6.6 ms |
+| Export 10,000 rows to JSON after changing one | 21 ms | 4.9 ms | **MST 4.2×** (3.7–5.0) | 7.4 ms |
+
+<!-- /benchmark:time -->
+
+</details>
+
+<details>
+<summary><strong>Development mode, where MST also checks types</strong></summary>
+
+<!-- benchmark:development -->
+
+| In development mode | MSS | MST | Faster (95% range) |
+| --- | ---: | ---: | ---: |
+| Create 10,000 rows and read them | 272 ms | 757 ms | **MSS 2.8×** (2.7–2.9) |
+| Change 10,000 rows in one action | 8.0 ms | 41 ms | **MSS 5.1×** (4.5–5.9) |
+| Change 10,000 rows, one action each | 10 ms | 79 ms | **MSS 7.6×** (7.3–8.4) |
+| Refresh 10,000 rows with JSON where 1% changed | 223 ms | 199 ms | **MST 1.12×** (1.08–1.14) |
+
+<!-- /benchmark:development -->
+
+</details>
+
+### Memory
+
+<!-- benchmark:memory -->
+
+| Heap in use, lower is better | MSS | MST | Smaller | MST, unread | MobX by hand |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1,000 rows | 4.5 MB | 7.5 MB | **MSS 1.7×** | 2.6 MB | 2.1 MB |
+| 10,000 rows | 44.8 MB | 73.6 MB | **MSS 1.6×** | 25.7 MB | 20.5 MB |
+| 100,000 rows | 449.1 MB | 734.2 MB | **MSS 1.6×** | 256.2 MB | 206.2 MB |
+| 1,000 complex orders | 25.6 MB | 38.9 MB | **MSS 1.5×** | 14.8 MB | 11.7 MB |
+| 10 objects with 1,000 properties | 2.4 MB | 4.8 MB | **MSS 2.0×** | 4.8 MB | 1.7 MB |
+| 20 trees with 100 levels | 5.5 MB | 5.9 MB | **MSS 1.1×** | 2.1 MB | 1.5 MB |
+
+<!-- /benchmark:memory -->
+
+MST starts lighter because it only creates its own tree nodes at first. Once something reads a row, MST also builds its MobX object, with the views and actions, and keeps both, so it ends up heavier.
+
+### Every property type
+
+MSS is ahead or level for every type except `frozen`, where MST is about 2 times faster and uses 2.3 times less memory. MST stores the object as a single value, while MSS makes every object inside it observable, so editing it in place still updates what observes it.
+
+<details>
+<summary><strong>All 13 types</strong></summary>
+
+10,000 properties of each type, on 1,000 models. The × is how many times faster, or how many times less memory. Bytes are per property.
+
+<!-- benchmark:kinds -->
+
+| Property type | Create and read | Write and read back | Memory | Bytes, MSS / MST |
+| --- | ---: | ---: | ---: | ---: |
+| `string` | **MSS 2.3×** (2.3–2.4) | **MSS 3.6×** (3.5–3.7) | **MSS 1.5×** | 475 / 724 |
+| `number` | **MSS 2.3×** (2.2–2.3) | **MSS 3.7×** (3.5–3.9) | **MSS 1.5×** | 460 / 707 |
+| `boolean` | **MSS 2.4×** (2.3–2.6) | **MSS 3.8×** (3.7–4.0) | **MSS 1.5×** | 444 / 683 |
+| `stringOrNumber` (`union` in MST) | **MSS 2.5×** (2.4–2.6) | **MSS 3.9×** (3.8–4.1) | **MSS 1.5×** | 467 / 709 |
+| `constant` (`frozen` in MST) | **MSS 4.8×** (4.7–5.0) | not writable | **MSS 2.5×** | 285 / 717 |
+| `frozen` | **MST 1.7×** (1.6–1.7) | **MST 2.5×** (2.5–2.6) | **MST 2.3×** | 1,794 / 765 |
+| `maybeNull(string)` | **MSS 2.7×** (2.5–2.9) | **MSS 4.2×** (4.0–4.4) | **MSS 1.5×** | 460 / 710 |
+| `optional(string)` (`maybe` in MST) | **MSS 2.6×** (2.4–2.7) | **MSS 4.0×** (3.9–4.1) | **MSS 1.5×** | 459 / 710 |
+| `model` | **MSS 2.2×** (2.1–2.2) | **MSS 4.8×** (4.7–5.0) | **MSS 1.1×** | 3,252 / 3,573 |
+| `maybeNull(model)` | **MSS 2.3×** (2.2–2.4) | **MSS 2.6×** (2.5–2.6) | about the same | 2,035 / 2,124 |
+| `compose`, with a view and an action | **MSS 2.0×** (2.0–2.1) | **MSS 4.8×** (4.5–4.9) | **MSS 1.1×** | 4,142 / 4,727 |
+| `array(string)` | **MSS 3.4×** (3.2–3.5) | **MSS 8.1×** (7.8–8.4) | **MSS 2.2×** | 1,593 / 3,580 |
+| `array(model)` | **MSS 2.2×** (2.2–2.2) | **MSS 3.7×** (3.7–3.8) | **MSS 1.4×** | 6,496 / 9,091 |
+
+<!-- /benchmark:kinds -->
+
+</details>
+
+### Package size
+
+<!-- benchmark:size -->
+
+| Bundle size, without MobX | MSS | MST | Smaller |
+| --- | ---: | ---: | ---: |
+| What a typical store imports, minified | 6.3 kB | 68.3 kB | **MSS 11×** |
+| What a typical store imports, gzip | 2.4 kB | 19.8 kB | **MSS 8.4×** |
+| What a typical store imports, brotli | 2.2 kB | 17.8 kB | **MSS 8.2×** |
+| The whole library, gzip | 2.5 kB | 23.2 kB | **MSS 9.4×** |
+
+<!-- /benchmark:size -->
+
+Both need MobX, which adds about 12 kB gzipped to MSS and 14 kB to MST, because MST uses more of it.
+
+### TypeScript
+
+<!-- benchmark:types -->
+
+| Type checking 100 models | MSS | MST | Less work |
+| --- | ---: | ---: | ---: |
+| Type instantiations | 70,393 | 73,209 | 4% apart |
+| Time in the checker | 0.84 s | 1.07 s | **MSS 1.3×** (1.2–1.3) |
+
+<!-- /benchmark:types -->
+
+The same 100 models written for each library, with one `.actions` block each. TypeScript does about the same work for both. An extra `.actions` block costs more in MSS than in MST, so with two blocks each MST comes out slightly ahead in instantiations.
+
+### How it is measured
+
+- **One process per measurement.** Each timed task of each library runs alone in a new Node process, at least 8 times (6 in development mode), in a random order, so one library never warms up the engine for the other and a slow moment of the machine does not fall on only one.
+- **Warm-up first, garbage collection outside the clock.** Each process throws away its first runs, then keeps the median of the rest. Tasks slower than 1.5 seconds keep a single run per process.
+- **Ranges, not only one number.** The 95% range comes from drawing the runs again at random, 10,000 times (a bootstrap). When it includes 1×, the table says there is no clear difference.
+- **Bundled like an app.** Production mode, with `process.env` replaced at build time. MST checks it on every write, which is slow in Node and does not happen in a browser.
+- **Idiomatic MST.** Rows have a `types.identifierNumber`, so MST can match them when a list is refreshed. That index has a cost: without it, MST creates unread rows about three times faster and uses about 12% less memory, but a refresh takes seconds. No winner changes.
+- **Lazy creation counted.** MST builds the MobX object of a row when it is first read, so every task that adds rows also reads them once. Creating without reading has its own line.
+- **Memory is the heap still in use** after garbage collection, not the peak. It barely changes between runs, so each case runs twice, and the one with 100,000 rows once.
+- **Redraws are counted, not timed.** A row counts when it became a new object, or when what observes its price ran again. No browser is involved.
+
+What it does not cover: other engines (Safari, Hermes in React Native), rendering in a browser, and MST features that MSS does not have. I wrote one of the two libraries, so do not take my word for it. The code and the raw results are in [`packages/benchmark`](packages/benchmark). This runs everything and updates the tables and charts on this page, in about an hour:
+
+```sh
+pnpm install
+pnpm bench
+```
+
+## Pros and cons
+
+### mobx-simple-store
+
+**Pros**
+
+- **Fast with a lot of data.** Usually 2 to 5 times faster than MST, and much more when large lists are sorted, filtered or replaced.
+- **Tiny.** About 2.4 kB gzipped, against about 20 kB, and no dependencies besides MobX.
+- **Less memory** for data that is on the screen.
+- **Less syntax.** Plain objects with `this`, no `self`, and generator methods instead of `flow`.
+- **Functions see each other** in the same block, in any order, with their types.
+- **The same behavior in development and production**, including the errors for missing data.
+- **Easy to read.** The whole source fits in one sitting, and what you get is a normal MobX object.
+
+**Cons**
+
+- **Lists are rebuilt.** Assigning new JSON to a list creates all of its models again, even the unchanged ones, so every row on the screen draws again. A single nested model is updated in place.
+- **No runtime validation.** Missing data throws, but a `price` that arrives as `"abc"` is stored as it is. So is a `null` you assign to `price` directly, and then `create` and other models refuse that JSON.
+- **A failed write is not undone.** Missing data is checked one model at a time, so when a nested model fails, what was written before it stays.
+- **Fewer types.** No map, enumeration, literal, general union, date, identifier or reference, and an array cannot hold another array directly.
+- **No default values.** `types.optional` means "can be `undefined`", not "has a default" as in MST.
+- **No snapshots, patches, middleware, lifecycle hooks or access to the parent**, so undo and time travel are yours to build.
+- **Actions lose `this` when you pull them out.** `const { setPrice } = car` breaks; call `car.setPrice()`.
+- **State is not protected.** You can change it outside an action. MobX only warns in development, and only while something observes the value.
+- **`toJS` is not reactive.** It is an action, so `autorun(() => store.toJS())` runs only once. `JSON.stringify(store)` is reactive and exports the same data.
+- **`types.frozen` values are shared, not copied.** What `toJS` exports, and a copy of a model, hold the same object as the store, so later edits show up in it.
+- **Small project.** One maintainer and a small community.
+
+### mobx-state-tree
+
+**Pros**
+
+- **Refreshes keep the same objects.** With an identifier, new JSON updates the rows that changed and leaves the rest alone, so only those draw again.
+- **Snapshots are cached.** Exporting after a small change reuses everything that did not change.
+- **Runtime type checks** in development, with clear errors, and on demand in production with `typecheck` or `Model.is`.
+- **Undo, time travel and sync** can be built on its patches, snapshots and middleware.
+- **A real tree.** References by id, `getParent`, `getRoot`, lifecycle hooks and dependency injection.
+- **More types**: maps, enumerations, unions, literals, dates, defaults, refinements and custom types.
+- **Protected state.** Changing it outside an action throws.
+- **Mature.** About 7,000 stars and 190,000 to 340,000 downloads a week in December 2026, with full documentation.
+
+**Cons**
+
+- **Slow with large lists.** Sorting or filtering 10,000 stored rows takes seconds.
+- **Slower to write.** Every change goes through the tree, its middleware and its patches, even if you use none of them.
+- **More memory** once the data is read.
+- **About eight times bigger** in the bundle.
+- **More to write.** Every block is a function that takes `self`, async actions need `flow`, and in TypeScript the functions of one block only see each other through `this` or local functions.
+- **Checks are off in production** unless you call them or set `ENABLE_TYPE_CHECK=true`, so what fails in development can pass there.
+- **A tree has rules.** An object can only live in one place, and touching one that was removed logs a warning.
+
+### Which one to use
+
+- **Use MSS** when you load a lot of data, read and edit it often, care about bundle size, and want MobX with a clear structure and little else.
+- **Use MST** when you need undo, references, validation or patches, or when large lists are polled and most rows stay the same.
+- **Use MobX alone** when every millisecond counts and you are happy to write the classes. It is the fastest of the three in most tasks here.
+
+## Coming from mobx-state-tree
+
+| mobx-state-tree | mobx-simple-store |
+| --- | --- |
+| `.views((self) => ({ … }))` | `.views({ … })`, with `this` |
+| `.actions((self) => ({ … }))` | `.actions({ … })`, with `this` |
+| `flow(function* () { … })` | `*method() { … }` |
+| `getSnapshot(store)` | `store.toJS!()` |
+| `applySnapshot(store.child, json)` | `this.child = cast(json)` inside an action |
+| `Instance<typeof Model>` | `ParseModel<typeof Model>` |
+| `SnapshotIn<typeof Model>` | `ParseJSON<typeof Model>` |
+| `types.maybe(type)` | `types.optional(type)` |
+| `types.optional(type, value)` | No defaults: pass the value to `create` |
+| `types.union(types.string, types.number)` | `types.stringOrNumber` |
+| `types.identifier`, `types.reference` | `types.string` or `types.number`, and look it up yourself |
+| `types.enumeration("Size", ["s", "m"])` | `types.frozen<"s" \| "m">()`, checked only by TypeScript |
+
+## Roadmap
+
+I want to keep this library small. MST is more popular and better maintained, and if it gets fast enough there will be less reason for this one.
+
+- [x] unit tests
+- [x] `types.constant` and `types.frozen`
+- [x] `.toJS` on models and arrays
+- [ ] `types.enum`
+- [ ] `types.map`
+- [ ] prettier and eslint
+- [ ] compatibility with mobx-state-tree through `types.frozen`
+
+## Contributing
+
+Issues and pull requests are welcome. You need Node 24 and pnpm 9:
+
+```sh
+pnpm install
+pnpm test
+pnpm dev     # the library and the sandbox, rebuilt as you edit
+pnpm bench   # every benchmark; about an hour, so leave the machine alone
+```
+
+## License
+
+[MIT](License), © Irwin Arruda.
+
+## More from Irwin
+
+- [favo](https://github.com/irwinarruda/favo-cli): every AI subscription you have, on every computer you own.
+- [The Chatbot](https://github.com/irwinarruda/the-chatbot-v2): a personal AI assistant on WhatsApp and the web.

@@ -96,6 +96,7 @@ const CounterStore = types
 const useCounterStore = createStore({
   model: CounterStore,
   initialData: {
+    loading: false,
     count1: 0,
     count2: 0,
     countArr: undefined,

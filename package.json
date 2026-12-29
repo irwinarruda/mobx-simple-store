@@ -14,6 +14,7 @@
     "dev": "concurrently \"pnpm mss dev\" \"pnpm sandbox dev\"",
     "test": "pnpm mss test",
     "build": "pnpm mss build",
+    "bench": "pnpm build && pnpm -C packages/benchmark bench && pnpm -C packages/benchmark report",
     "deploy_package": "pnpm publish packages/mobx-simple-store --no-git-checks"
   },
   "devDependencies": {

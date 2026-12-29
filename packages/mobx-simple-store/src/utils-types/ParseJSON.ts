@@ -14,7 +14,14 @@ export type ToJSON<Observables, Views, IncludeViews = false> = {
   >;
 } & {
   [K in NullableKeys<Observables>]?: ToJSONValue<Observables[K], IncludeViews>;
-} & (IncludeViews extends true ? Views : unknown);
+} & (IncludeViews extends true ? ViewValues<Views> : unknown);
+
+// Views that take arguments have no value to export
+type ViewValues<Views> = {
+  [K in keyof Views as Views[K] extends (...args: any) => any
+    ? never
+    : K]: Views[K];
+};
 
 // The JSON of any type. The brackets in `[T] extends [...]` keep unions together,
 // so that an array of `string | number` is not read as `string[] | number[]`.

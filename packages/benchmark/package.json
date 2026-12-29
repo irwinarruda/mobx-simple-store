@@ -1,0 +1,21 @@
+{
+  "name": "benchmark",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "bench": "node src/run.ts",
+    "report": "node src/report.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "mobx": "^7.1.9",
+    "mobx-simple-store": "workspace:*",
+    "mobx-state-tree": "^9.0.5"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^6.0.3"
+  }
+}

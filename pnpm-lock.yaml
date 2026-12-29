@@ -12,6 +12,28 @@ importers:
         specifier: ^10.1.0
         version: 10.1.0
 
+  packages/benchmark:
+    dependencies:
+      mobx:
+        specifier: ^7.1.9
+        version: 7.1.9
+      mobx-simple-store:
+        specifier: workspace:*
+        version: link:../mobx-simple-store
+      mobx-state-tree:
+        specifier: ^9.0.5
+        version: 9.0.5(mobx@7.1.9)(typescript@6.0.3)
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+
   packages/mobx-simple-store:
     devDependencies:
       '@types/jest':

@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="918" viewBox="0 0 900 918" role="img" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>How many times faster each library is, by task</title>
+<rect x="0" y="4" width="12" height="12" rx="3" fill="#4CAF50"/>
+<text x="18" y="14" fill="#E6EAEF" font-size="13" font-weight="400" text-anchor="start">mobx-simple-store is faster</text>
+<rect x="250" y="4" width="12" height="12" rx="3" fill="#9F86F0"/>
+<text x="268" y="14" fill="#E6EAEF" font-size="13" font-weight="400" text-anchor="start">mobx-state-tree is faster</text>
+<line x1="523.2925485402169" y1="56" x2="523.2925485402169" y2="910" stroke="#9BA3AD"/>
+<text x="523.2925485402169" y="48" fill="#9BA3AD" font-size="12" font-weight="400" text-anchor="middle">same speed</text>
+<line x1="656.4468267825442" y1="56" x2="656.4468267825442" y2="910" stroke="#30363D"/>
+<text x="656.4468267825442" y="48" fill="#9BA3AD" font-size="12" font-weight="400" text-anchor="middle">10×</text>
+<line x1="789.6011050248715" y1="56" x2="789.6011050248715" y2="910" stroke="#30363D"/>
+<text x="789.6011050248715" y="48" fill="#9BA3AD" font-size="12" font-weight="400" text-anchor="middle">100×</text>
+<text x="0" y="84" fill="#E6EAEF" font-size="13" font-weight="600" text-anchor="start">Create</text>
+<text x="0" y="108" fill="#9BA3AD" font-size="13" font-weight="400" text-anchor="start">Create 1,000 rows and read them</text>
+<path d="M523.2925485402169 97H578.7431954705568Q582.7431954705568 97 582.7431954705568 101V107Q582.7431954705568 111 578.7431954705568 111H523.2925485402169Z" fill="#4CAF50"/>
+<line x1="577.9028168576713" y1="104" x2="584.1507309718014" y2="104" stroke="#E6EAEF"/>
+<text x="591.1507309718014" y="108" fill="#E6EAEF" font-size="12" font-weight="600" text-anchor="start">2.8×</text>
+<text x="0" y="133" fill="#9BA3AD" font-size="13" font-weight="400" text-anchor="start">Create 10,000 rows and read them</text>
+<path d="M523.2925485402169 122H579.2635046510027Q583.2635046510027 122 583.2635046510027 126V132Q583.2635046510027 136 579.2635046510027 136H523.2925485402169Z" fill="#4CAF50"/>
+<line x1="581.3619718672105" y1="129" x2="584.5378681997672" y2="129" stroke="#E6EAEF"/>
+<text x="591.5378681997672" y="133" fill="#E6EAEF" font-size="12" font-weight="600" text-anchor="start">2.8×</text>
+<text x="0" y="158" fill="#9BA3AD" font-size="13" font-weight="400" text-anchor="start">Create 100,000 rows and read them</text>
+<path d="M523.2925485402169 147H571.3505384687414Q575.3505384687414 147 575.3505384687414 151V157Q575.3505384687414 161 571.3505384687414 161H523.2925485402169Z" fill="#4CAF50"/>
+<line x1="574.1041063880339" y1="154" x2="576.746514229774" y2="154" stroke="#E6EAEF"/>
+<text x="583.746514229774" y="158" fill="#E6EAEF" font-size="12" font-weight="600" text-anchor="start">2.5×</text>
+<text x="0" y="183" fill="#9BA3AD" font-size="13" font-weight="400" text-anchor="start">Create 10,000 rows without reading them</text>
+<path d="M523.2925485402169 172H476.9581526288545Q472.9581526288545 172 472.9581526288545 176V182Q472.9581526288545 186 476.9581526288545 186H523.2925485402169Z" fill="#9F86F0"/>
+<line x1="470.7214806016672" y1="179" x2="478.7445671213775" y2="179" stroke="#E6EAEF"/>
+<text x="463.7214806016672" y="183" fill="#E6EAEF" font-size="12" font-weight="600" text-anchor="end">2.4×</text>
+<text x="0" y="208" fill="#9BA3AD" font-size="13" font-weight="400" text-anchor="start">Create 1,000 complex orders (7 models each) and read them</text>
+<path d="M523.2925485402169 197H580.4228467872514Q584.4228467872514 197 584.4228467872514 201V207Q584.4228467872514 211 580.4228467872514 211H523.2925485402169Z" fill="#4CAF50"/>
+<line x1="583.3555614369803" y1="204" x2="585.9802168916763" y2="204" stroke="#E6EAEF"/>
+<text x="592.9802168916763" y="208" fill="#E6EAEF" font-size="12" font-weight="600" text-anchor="start">2.9×</text>
+<text x="0" y="233" fill="#9BA3AD" font-size="13" font-weight="400" text-anchor="start">Create 10 objects with 1,000 properties and read them</text>
+<path d="M523.2925485402169 222H580.7427360489146Q584.7427360489146 222 584.7427360489146 226V232Q584.7427360489146 236 580.7427360489146 236H523.2925485402169Z" fill="#4CAF50"/>
+<line x1="584.4559653389405" y1="229" x2="585.9342356896109" y2="229" stroke="#E6EAEF"/>
+<text x="592.9342356896109" y="233" fill="#E6EAEF" font-size="12" font-weight="600" text-anchor="start">2.9×</text>
+<text x="0" y="258" fill="#9BA3AD" font-size="13" font-weight="400" text-anchor="start">Create 20 trees with 100 levels and read them</text>
+<path d="M523.2925485402169 247H559.7313477839086Q563.7313477839086 247 563.7313477839086 251V257Q563.7313477839086 261 559.7313477839086 261H523.2925485402169Z" fill="#4CAF50"/>
+<line x1="560.1078263522807" y1="254" x2="566.6539299324945" y2="254" stroke="#E6EAEF"/>
+<text x="573.6539299324945" y="258" fill="#E6EAEF" font-size="12" font-weight="600" text-anchor="start">2.0×</text>
+<text x="0" y="292" fill="#E6EAEF" font-size="13" font-weight="600" text-anchor="start">Read and write</text>
+<text x="0" y="316" fill="#9BA3AD" font-size="13" font-weight="400" text-anchor="start">Read every property of 10,000 rows</text>
+<path d="M523.2925485402169 305H584.4716618725046Q588.4716618725046 305 588.4716618725046 309V315Q588.4716618725046 319 584.4716618725046 319H523.2925485402169Z" fill="#4CAF50"/>
+<line x1="585.6703316065848" y1="312" x2="594.3705536485853" y2="312" stroke="#E6EAEF"/>
+<text x="601.3705536485853" y="316" fill="#E6EAEF" font-size="12" font-weight="600" text-anchor="start">3.1×</text>
+<text x="0" y="341" fill="#9BA3AD" font-size="13" font-weight="400" text-anchor="start">Change 10,000 rows in one action</text>
+<path d="M523.2925485402169 330H611.1071396070587Q615.1071396070587 330 615.1071396070587 334V340Q615.1071396070587 344 611.1071396070587 344H523.2925485402169Z" fill="#4CAF50"/>
+<line x1="607.7685498106785" y1="337" x2="621.080261264899" y2="337" stroke="#E6EAEF"/>
+<text x="628.080261264899" y="341" fill="#E6EAEF" font-size="12" font-weight="600" text-anchor="start">4.9×</text>
+<text x="0" y="366" fill="#9BA3AD" font-size="13" font-weight="400" text-anchor="start">Change 10,000 rows, one action each</text>
+<path d="M523.2925485402169 355H638.3411468612004Q642.3411468612004 355 642.3411468612004 359V365Q642.3411468612004 369 638.3411468612004 369H523.2925485402169Z" fill="#4CAF50"/>
+<line x1="636.005327313884" y1="362" x2="645.8933466145113" y2="362" stroke="#E6EAEF"/>
+<text x="652.8933466145113" y="366" fill="#E6EAEF" font-size="12" font-weight="600" text-anchor="start">7.8×</text>
+<text x="0" y="391" fill="#9BA3AD" font-size="13" font-weight="400" text-anchor="start">Run 10,000 async actions</text>
+<path d="M523.2925485402169 380H594.95391555265Q598.95391555265 380 598.95391555265 384V390Q598.95391555265 394 594.95391555265 394H523.2925485402169Z" fill="#4CAF50"/>
+<line x1="598.3107281909164" y1="387" x2="599.9873325092203" y2="387" stroke="#E6EAEF"/>
+<text x="606.9873325092203" y="391" fill="#E6EAEF" font-size="12" font-weight="600" text-anchor="start">3.7×</text>
+<text x="0" y="416" fill="#9BA3AD" font-size="13" font-weight="400" text-anchor="start">Edit two nested values in 1,000 orders</text>
+<path d="M523.2925485402169 405H584.3610464054054Q588.3610464054054 405 588.3610464054054 409V415Q588.3610464054054 419 584.3610464054054 419H523.2925485402169Z" fill="#4CAF50"/>
+<line x1="585.0157609581878" y1="412" x2="592.225853693719" y2="412" stroke="#E6EAEF"/>
+<text x="599.225853693719" y="416" fill="#E6EAEF" font-size="12" font-weight="600" text-anchor="start">3.1×</text>
+<text x="0" y="441" fill="#9BA3AD" font-size="13" font-weight="400" text-anchor="start">Replace a nested object with JSON in 1,000 orders</text>
+<path d="M523.2925485402169 430H603.1892744518528Q607.1892744518528 430 607.1892744518528 434V440Q607.1892744518528 444 603.1892744518528 444H523.2925485402169Z" fill="#4CAF50"/>
+<line x1="604.7233143266665" y1="437" x2="610.4038536883422" y2="437" stroke="#E6EAEF"/>
+<text x="617.4038536883422" y="441" fill="#E6EAEF" font-size="12" font-weight="600" text-anchor="start">4.3×</text>
+<text x="0" y="475" fill="#E6EAEF" font-size="13" font-weight="600" text-anchor="start">Reactions</text>
+<text x="0" y="499" fill="#9BA3AD" font-size="13" font-weight="400" text-anchor="start">Change 50 rows while a total of 10,000 is observed</text>
+<path d="M523.2925485402169 488H550.7405946913618Q554.7405946913618 488 554.7405946913618 492V498Q554.7405946913618 502 550.7405946913618 502H523.2925485402169Z" fill="#4CAF50"/>
+<line x1="546.7920436885363" y1="495" x2="559.8562585571331" y2="495" stroke="#E6EAEF"/>
+<text x="566.8562585571331" y="499" fill="#E6EAEF" font-size="12" font-weight="600" text-anchor="start">1.7×</text>
+<text x="0" y="524" fill="#9BA3AD" font-size="13" font-weight="400" text-anchor="start">Change 10,000 rows, each with its own observer</text>
+<path d="M523.2925485402169 513H570.9107875994755Q574.9107875994755 513 574.9107875994755 517V523Q574.9107875994755 527 570.9107875994755 527H523.2925485402169Z" fill="#4CAF50"/>
+<line x1="569.9313953682173" y1="520" x2="578.323066351372" y2="520" stroke="#E6EAEF"/>
+<text x="585.323066351372" y="524" fill="#E6EAEF" font-size="12" font-weight="600" text-anchor="start">2.4×</text>
+<text x="0" y="558" fill="#E6EAEF" font-size="13" font-weight="600" text-anchor="start">Arrays</text>
+<text x="0" y="582" fill="#9BA3AD" font-size="13" font-weight="400" text-anchor="start">Push 10,000 rows, one at a time</text>
+<path d="M523.2925485402169 571H667.9550266862925Q671.9550266862925 571 671.9550266862925 575V581Q671.9550266862925 585 667.9550266862925 585H523.2925485402169Z" fill="#4CAF50"/>
+<line x1="669.8981807841191" y1="578" x2="675.0611670596888" y2="578" stroke="#E6EAEF"/>
+<text x="682.0611670596888" y="582" fill="#E6EAEF" font-size="12" font-weight="600" text-anchor="start">13×</text>
+<text x="0" y="607" fill="#9BA3AD" font-size="13" font-weight="400" text-anchor="start">Push 10,000 rows in one call</text>
+<path d="M523.2925485402169 596H578.5235247381743Q582.5235247381743 596 582.5235247381743 600V606Q582.5235247381743 610 578.5235247381743 610H523.2925485402169Z" fill="#4CAF50"/>
+<line x1="581.9884196697594" y1="603" x2="583.5365713941502" y2="603" stroke="#E6EAEF"/>
+<text x="590.5365713941502" y="607" fill="#E6EAEF" font-size="12" font-weight="600" text-anchor="start">2.8×</text>
+<text x="0" y="632" fill="#9BA3AD" font-size="13" font-weight="400" text-anchor="start">Insert 100 rows at the start of 10,000</text>
+<path d="M523.2925485402169 621H584.4939063540955Q588.4939063540955 621 588.4939063540955 625V631Q588.4939063540955 635 584.4939063540955 635H523.2925485402169Z" fill="#4CAF50"/>
+<line x1="584.922849261016" y1="628" x2="593.4284737639798" y2="628" stroke="#E6EAEF"/>
+<text x="600.4284737639798" y="632" fill="#E6EAEF" font-size="12" font-weight="600" text-anchor="start">3.1×</text>
+<text x="0" y="657" fill="#9BA3AD" font-size="13" font-weight="400" text-anchor="start">Remove 100 rows from the middle of 10,000</text>
+<path d="M523.2925485402169 646H752.7020902584345Q756.7020902584345 646 756.7020902584345 650V656Q756.7020902584345 660 752.7020902584345 660H523.2925485402169Z" fill="#4CAF50"/>
+<line x1="751.3398514459157" y1="653" x2="759.1842893271092" y2="653" stroke="#E6EAEF"/>
+<text x="766.1842893271092" y="657" fill="#E6EAEF" font-size="12" font-weight="600" text-anchor="start">57×</text>
+<text x="0" y="682" fill="#9BA3AD" font-size="13" font-weight="400" text-anchor="start">Filter 10,000 rows down to half</text>
+<path d="M523.2925485402169 671H844.3293572663372Q848.3293572663372 671 848.3293572663372 675V681Q848.3293572663372 685 844.3293572663372 685H523.2925485402169Z" fill="#4CAF50"/>
+<line x1="844.8665611424349" y1="678" x2="850" y2="678" stroke="#E6EAEF"/>
+<text x="857" y="682" fill="#E6EAEF" font-size="12" font-weight="600" text-anchor="start">276×</text>
+<text x="0" y="707" fill="#9BA3AD" font-size="13" font-weight="400" text-anchor="start">Sort 10,000 rows by price</text>
+<path d="M523.2925485402169 696H782.3172051761965Q786.3172051761965 696 786.3172051761965 700V706Q786.3172051761965 710 782.3172051761965 710H523.2925485402169Z" fill="#4CAF50"/>
+<line x1="782.4891843840401" y1="703" x2="788.0068834810247" y2="703" stroke="#E6EAEF"/>
+<text x="795.0068834810247" y="707" fill="#E6EAEF" font-size="12" font-weight="600" text-anchor="start">94×</text>
+<text x="0" y="741" fill="#E6EAEF" font-size="13" font-weight="600" text-anchor="start">Loading JSON</text>
+<text x="0" y="765" fill="#9BA3AD" font-size="13" font-weight="400" text-anchor="start">Refresh 10,000 rows with JSON where 1% changed</text>
+<path d="M523.2925485402169 754H515.7395503549099Q511.73955035490985 754 511.73955035490985 758V764Q511.73955035490985 768 515.7395503549099 768H523.2925485402169Z" fill="#9F86F0"/>
+<line x1="511.0658477887537" y1="761" x2="512.5007500144455" y2="761" stroke="#E6EAEF"/>
+<text x="504.0658477887537" y="765" fill="#E6EAEF" font-size="12" font-weight="600" text-anchor="end">1.2×</text>
+<text x="0" y="790" fill="#9BA3AD" font-size="13" font-weight="400" text-anchor="start">Assign 10,000 different rows over 10,000</text>
+<path d="M523.2925485402169 779H722.992031980878Q726.992031980878 779 726.992031980878 783V789Q726.992031980878 793 722.992031980878 793H523.2925485402169Z" fill="#4CAF50"/>
+<line x1="724.1529356438796" y1="786" x2="728.1454167337943" y2="786" stroke="#E6EAEF"/>
+<text x="735.1454167337943" y="790" fill="#E6EAEF" font-size="12" font-weight="600" text-anchor="start">34×</text>
+<text x="0" y="815" fill="#9BA3AD" font-size="13" font-weight="400" text-anchor="start">The same, clearing the list first</text>
+<path d="M523.2925485402169 804H593.8515594152105Q597.8515594152105 804 597.8515594152105 808V814Q597.8515594152105 818 593.8515594152105 818H523.2925485402169Z" fill="#4CAF50"/>
+<line x1="596.9533231769911" y1="811" x2="599.4900029389469" y2="811" stroke="#E6EAEF"/>
+<text x="606.4900029389469" y="815" fill="#E6EAEF" font-size="12" font-weight="600" text-anchor="start">3.6×</text>
+<text x="0" y="849" fill="#E6EAEF" font-size="13" font-weight="600" text-anchor="start">Exporting JSON</text>
+<text x="0" y="873" fill="#9BA3AD" font-size="13" font-weight="400" text-anchor="start">Export 10,000 rows to JSON after changing all of them</text>
+<path d="M523.2925485402169 862H572.019722055594Q576.019722055594 862 576.019722055594 866V872Q576.019722055594 876 572.019722055594 876H523.2925485402169Z" fill="#4CAF50"/>
+<line x1="572.037204916571" y1="869" x2="579.1461943075142" y2="869" stroke="#E6EAEF"/>
+<text x="586.1461943075142" y="873" fill="#E6EAEF" font-size="12" font-weight="600" text-anchor="start">2.5×</text>
+<text x="0" y="898" fill="#9BA3AD" font-size="13" font-weight="400" text-anchor="start">Export 10,000 rows to JSON after changing one</text>
+<path d="M523.2925485402169 887H444.57595233385575Q440.57595233385575 887 440.57595233385575 891V897Q440.57595233385575 901 444.57595233385575 901H523.2925485402169Z" fill="#9F86F0"/>
+<line x1="430" y1="894" x2="447.864638927554" y2="894" stroke="#E6EAEF"/>
+<text x="423" y="898" fill="#E6EAEF" font-size="12" font-weight="600" text-anchor="end">4.2×</text>
+</svg>

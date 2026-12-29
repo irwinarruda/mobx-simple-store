@@ -1,3 +1,5 @@
+import { autorun, runInAction, toJS as mobxToJS } from "mobx";
+
 import { types } from "../src";
 
 const model = types
@@ -158,5 +160,50 @@ describe("toJS", () => {
     expect(store.foo2.toJS!({ includeViews: false })).not.toStrictEqual(
       modelData.foo2
     );
+  });
+  test("toJS must leave out the views that take arguments", () => {
+    const store = types
+      .model({ n: types.number })
+      .views({
+        times(amount: number) {
+          return this.n * amount;
+        },
+        get double() {
+          return this.times(2);
+        },
+      })
+      .create({ n: 1 });
+    const json = store.toJS!({ includeViews: true });
+    expect(json).toStrictEqual({ n: 1, double: 2 });
+    // @ts-expect-error
+    json.times;
+  });
+});
+
+describe("other ways of reading a store as plain data", () => {
+  test("JSON.stringify must give the same data as toJS", () => {
+    const store = model.create(createModelData());
+    expect(JSON.parse(JSON.stringify(store))).toStrictEqual(createModelData());
+    expect(JSON.parse(JSON.stringify(store.foo2))).toStrictEqual(
+      createModelData().foo2
+    );
+  });
+  test("JSON.stringify must be reactive", () => {
+    const store = model.create(createModelData());
+    const seen: string[] = [];
+    const dispose = autorun(() => {
+      seen.push(JSON.parse(JSON.stringify(store)).foo2[0].baz);
+    });
+    runInAction(() => (store.foo2[0].baz = "new"));
+    dispose();
+    expect(seen).toStrictEqual(["baz", "new"]);
+  });
+  test("a copy of a store must have its properties and no internal names", () => {
+    const store = model.create(createModelData());
+    expect(Object.keys({ ...store }).sort()).toStrictEqual(
+      Object.keys(createModelData()).sort()
+    );
+    expect(store).toEqual(createModelData());
+    expect(mobxToJS(store)).toStrictEqual(createModelData());
   });
 });

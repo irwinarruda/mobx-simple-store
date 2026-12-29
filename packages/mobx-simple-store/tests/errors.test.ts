@@ -31,6 +31,50 @@ describe("errors", () => {
       "Cannot set undefined data. Try wrapping the model with types.optional or types.maybeNull"
     );
   });
+  test("incomplete data must not be written over an existing model", () => {
+    const Point = types.model({
+      x: types.number,
+      y: types.number,
+      label: types.optional(types.string),
+    });
+    const store = types
+      .model({
+        point: Point,
+        maybePoint: types.maybeNull(Point),
+        points: types.array(Point),
+        line: types.model({ start: Point }),
+      })
+      .create({
+        point: { x: 1, y: 1 },
+        maybePoint: { x: 1, y: 1 },
+        points: [{ x: 1, y: 1 }],
+        line: { start: { x: 1, y: 1 } },
+      });
+    const before = store.toJS!();
+    expect(() => {
+      store.point = { x: 2 } as any;
+    }).toThrow('at /point: Missing data for property "y"');
+    expect(() => {
+      store.maybePoint = { x: 2, y: null } as any;
+    }).toThrow('at /maybePoint: Missing data for property "y"');
+    expect(() => {
+      store.points[0] = { x: 2 } as any;
+    }).toThrow('at /points[0]: Missing data for property "y"');
+    expect(() => {
+      store.line = { start: { x: 2 } } as any;
+    }).toThrow('at /line/start: Missing data for property "y"');
+    expect(store.toJS!()).toStrictEqual(before);
+    store.point = { x: 2, y: 2 };
+    expect(store.point.toJS!()).toStrictEqual({ x: 2, y: 2, label: undefined });
+  });
+  test("errors must be instances of Error", () => {
+    expect.assertions(1);
+    try {
+      types.model({ a: types.string }).create({} as any);
+    } catch (error) {
+      expect(error).toBeInstanceOf(Error);
+    }
+  });
   test("types.array should be validated with it's rules", () => {
     expect(() => {
       types.model({ a: types.array(types.string) });

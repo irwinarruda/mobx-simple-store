@@ -1,0 +1,776 @@
+{
+  "rows1000": {
+    "plain": [
+      {
+        "created": 104168,
+        "read": 104392,
+        "exported": 113368
+      },
+      {
+        "created": 104168,
+        "read": 104392,
+        "exported": 113368
+      }
+    ],
+    "mss": [
+      {
+        "created": 4484272,
+        "read": 4486728,
+        "exported": 4498208
+      },
+      {
+        "created": 4519200,
+        "read": 4521656,
+        "exported": 4530360
+      }
+    ],
+    "mobx": [
+      {
+        "created": 2087704,
+        "read": 2092224,
+        "exported": 2103096
+      },
+      {
+        "created": 2084224,
+        "read": 2088672,
+        "exported": 2099544
+      }
+    ],
+    "mst": [
+      {
+        "created": 2574688,
+        "read": 7463848,
+        "exported": 7468008
+      },
+      {
+        "created": 2573904,
+        "read": 7459880,
+        "exported": 7463544
+      }
+    ]
+  },
+  "rows10000": {
+    "plain": [
+      {
+        "created": 1040408,
+        "read": 1040424,
+        "exported": 1257688
+      },
+      {
+        "created": 1040168,
+        "read": 1040424,
+        "exported": 1049400
+      }
+    ],
+    "mss": [
+      {
+        "created": 44829312,
+        "read": 44788240,
+        "exported": 44770136
+      },
+      {
+        "created": 44787416,
+        "read": 44794736,
+        "exported": 44778912
+      }
+    ],
+    "mobx": [
+      {
+        "created": 20496400,
+        "read": 20488048,
+        "exported": 20497432
+      },
+      {
+        "created": 20497072,
+        "read": 20484432,
+        "exported": 20493816
+      }
+    ],
+    "mst": [
+      {
+        "created": 25667992,
+        "read": 73672840,
+        "exported": 73671624
+      },
+      {
+        "created": 25655344,
+        "read": 73619672,
+        "exported": 73618456
+      }
+    ]
+  },
+  "rows100000": {
+    "plain": [
+      {
+        "created": 12560720,
+        "read": 12560784,
+        "exported": 12569760
+      }
+    ],
+    "mss": [
+      {
+        "created": 449133448,
+        "read": 449084160,
+        "exported": 449098880
+      }
+    ],
+    "mobx": [
+      {
+        "created": 206170072,
+        "read": 206180488,
+        "exported": 206189272
+      }
+    ],
+    "mst": [
+      {
+        "created": 256217480,
+        "read": 734179104,
+        "exported": 734171336
+      }
+    ]
+  },
+  "orders": {
+    "plain": [
+      {
+        "created": 851744,
+        "read": 852672,
+        "exported": 861648
+      },
+      {
+        "created": 851744,
+        "read": 852672,
+        "exported": 861648
+      }
+    ],
+    "mss": [
+      {
+        "created": 25596184,
+        "read": 25604536,
+        "exported": 25565528
+      },
+      {
+        "created": 25588360,
+        "read": 25595272,
+        "exported": 25561696
+      }
+    ],
+    "mst": [
+      {
+        "created": 14784456,
+        "read": 38875200,
+        "exported": 38878816
+      },
+      {
+        "created": 14784584,
+        "read": 38876656,
+        "exported": 38880272
+      }
+    ],
+    "mobx": [
+      {
+        "created": 11694656,
+        "read": 11690040,
+        "exported": 11699040
+      },
+      {
+        "created": 11684560,
+        "read": 11688840,
+        "exported": 11700824
+      }
+    ]
+  },
+  "wide": {
+    "plain": [
+      {
+        "created": 177264,
+        "read": 177280,
+        "exported": 186256
+      },
+      {
+        "created": 177264,
+        "read": 177280,
+        "exported": 186256
+      }
+    ],
+    "mss": [
+      {
+        "created": 2353232,
+        "read": 2357608,
+        "exported": 2368984
+      },
+      {
+        "created": 2353744,
+        "read": 2355624,
+        "exported": 2362920
+      }
+    ],
+    "mobx": [
+      {
+        "created": 1715472,
+        "read": 1721648,
+        "exported": 1731840
+      },
+      {
+        "created": 1713496,
+        "read": 1722136,
+        "exported": 1732408
+      }
+    ],
+    "mst": [
+      {
+        "created": 4817224,
+        "read": 4830552,
+        "exported": 4838264
+      },
+      {
+        "created": 4806008,
+        "read": 4816584,
+        "exported": 4814208
+      }
+    ]
+  },
+  "deep": {
+    "plain": [
+      {
+        "created": 80136,
+        "read": 80152,
+        "exported": 89128
+      },
+      {
+        "created": 80136,
+        "read": 80152,
+        "exported": 89128
+      }
+    ],
+    "mss": [
+      {
+        "created": 5486296,
+        "read": 5491712,
+        "exported": 5503584
+      },
+      {
+        "created": 5501976,
+        "read": 5504912,
+        "exported": 5516784
+      }
+    ],
+    "mst": [
+      {
+        "created": 2132848,
+        "read": 5865168,
+        "exported": 5865072
+      },
+      {
+        "created": 2152296,
+        "read": 5910808,
+        "exported": 5910712
+      }
+    ],
+    "mobx": [
+      {
+        "created": 1501832,
+        "read": 1505432,
+        "exported": 1516368
+      },
+      {
+        "created": 1496856,
+        "read": 1499432,
+        "exported": 1510424
+      }
+    ]
+  },
+  "kind:string": {
+    "plain": [
+      {
+        "created": 441296,
+        "read": 441360,
+        "exported": 450336
+      },
+      {
+        "created": 441296,
+        "read": 441312,
+        "exported": 450288
+      }
+    ],
+    "mss": [
+      {
+        "created": 4741392,
+        "read": 4745856,
+        "exported": 4754440
+      },
+      {
+        "created": 4740592,
+        "read": 4749280,
+        "exported": 4763112
+      }
+    ],
+    "mst": [
+      {
+        "created": 2703096,
+        "read": 7239696,
+        "exported": 7247096
+      },
+      {
+        "created": 2702376,
+        "read": 7242712,
+        "exported": 7245192
+      }
+    ]
+  },
+  "kind:number": {
+    "plain": [
+      {
+        "created": 289296,
+        "read": 289360,
+        "exported": 298336
+      },
+      {
+        "created": 289296,
+        "read": 289312,
+        "exported": 292368
+      }
+    ],
+    "mss": [
+      {
+        "created": 4594760,
+        "read": 4600520,
+        "exported": 4595600
+      },
+      {
+        "created": 4592528,
+        "read": 4600216,
+        "exported": 4609944
+      }
+    ],
+    "mst": [
+      {
+        "created": 2545264,
+        "read": 7081664,
+        "exported": 7083752
+      },
+      {
+        "created": 2528192,
+        "read": 7058344,
+        "exported": 7065352
+      }
+    ]
+  },
+  "kind:boolean": {
+    "plain": [
+      {
+        "created": 129296,
+        "read": 129360,
+        "exported": 138336
+      },
+      {
+        "created": 129296,
+        "read": 129312,
+        "exported": 138288
+      }
+    ],
+    "mss": [
+      {
+        "created": 4430400,
+        "read": 4436176,
+        "exported": 4442408
+      },
+      {
+        "created": 4429424,
+        "read": 4433840,
+        "exported": 4444464
+      }
+    ],
+    "mst": [
+      {
+        "created": 2287056,
+        "read": 6738848,
+        "exported": 6750672
+      },
+      {
+        "created": 2387480,
+        "read": 6921168,
+        "exported": 6923256
+      }
+    ]
+  },
+  "kind:stringOrNumber": {
+    "plain": [
+      {
+        "created": 365296,
+        "read": 365360,
+        "exported": 374336
+      },
+      {
+        "created": 365296,
+        "read": 365312,
+        "exported": 374288
+      }
+    ],
+    "mss": [
+      {
+        "created": 4666984,
+        "read": 4673408,
+        "exported": 4681120
+      },
+      {
+        "created": 4668568,
+        "read": 4674224,
+        "exported": 4683656
+      }
+    ],
+    "mst": [
+      {
+        "created": 2549888,
+        "read": 7006736,
+        "exported": 7018560
+      },
+      {
+        "created": 2624856,
+        "read": 7170144,
+        "exported": 7172232
+      }
+    ]
+  },
+  "kind:constant": {
+    "plain": [
+      {
+        "created": 441296,
+        "read": 441360,
+        "exported": 450336
+      },
+      {
+        "created": 441296,
+        "read": 441360,
+        "exported": 450336
+      }
+    ],
+    "mss": [
+      {
+        "created": 2852576,
+        "read": 2852592,
+        "exported": 2878336
+      },
+      {
+        "created": 2850760,
+        "read": 2850776,
+        "exported": 2875592
+      }
+    ],
+    "mst": [
+      {
+        "created": 2669224,
+        "read": 7183256,
+        "exported": 7185736
+      },
+      {
+        "created": 2665112,
+        "read": 7147544,
+        "exported": 7149616
+      }
+    ]
+  },
+  "kind:frozen": {
+    "plain": [
+      {
+        "created": 849608,
+        "read": 849720,
+        "exported": 858696
+      },
+      {
+        "created": 849296,
+        "read": 849360,
+        "exported": 858336
+      }
+    ],
+    "mst": [
+      {
+        "created": 3102960,
+        "read": 7646008,
+        "exported": 7648488
+      },
+      {
+        "created": 3106864,
+        "read": 7646856,
+        "exported": 7648944
+      }
+    ],
+    "mss": [
+      {
+        "created": 17935976,
+        "read": 17941992,
+        "exported": 17928528
+      },
+      {
+        "created": 17929976,
+        "read": 17935312,
+        "exported": 17924528
+      }
+    ]
+  },
+  "kind:maybeNull": {
+    "plain": [
+      {
+        "created": 285296,
+        "read": 285360,
+        "exported": 288096
+      },
+      {
+        "created": 285296,
+        "read": 285360,
+        "exported": 294336
+      }
+    ],
+    "mss": [
+      {
+        "created": 4587200,
+        "read": 4594960,
+        "exported": 4603328
+      },
+      {
+        "created": 4588016,
+        "read": 4598040,
+        "exported": 4609976
+      }
+    ],
+    "mst": [
+      {
+        "created": 2547144,
+        "read": 7093672,
+        "exported": 7095760
+      },
+      {
+        "created": 2555296,
+        "read": 7101296,
+        "exported": 7103384
+      }
+    ]
+  },
+  "kind:optional": {
+    "plain": [
+      {
+        "created": 285296,
+        "read": 285360,
+        "exported": 294336
+      },
+      {
+        "created": 285296,
+        "read": 285360,
+        "exported": 294336
+      }
+    ],
+    "mss": [
+      {
+        "created": 4586232,
+        "read": 4590648,
+        "exported": 4600256
+      },
+      {
+        "created": 4585208,
+        "read": 4591800,
+        "exported": 4602784
+      }
+    ],
+    "mst": [
+      {
+        "created": 2557320,
+        "read": 7100784,
+        "exported": 7107792
+      },
+      {
+        "created": 2558312,
+        "read": 7101448,
+        "exported": 7103928
+      }
+    ]
+  },
+  "kind:model": {
+    "plain": [
+      {
+        "created": 529488,
+        "read": 529504,
+        "exported": 538480
+      },
+      {
+        "created": 529392,
+        "read": 528768,
+        "exported": 537744
+      }
+    ],
+    "mss": [
+      {
+        "created": 32507376,
+        "read": 32513840,
+        "exported": 32496848
+      },
+      {
+        "created": 32510608,
+        "read": 32517168,
+        "exported": 32494216
+      }
+    ],
+    "mst": [
+      {
+        "created": 12476064,
+        "read": 35723464,
+        "exported": 35726144
+      },
+      {
+        "created": 12512296,
+        "read": 35730680,
+        "exported": 35733360
+      }
+    ]
+  },
+  "kind:maybeNullModel": {
+    "plain": [
+      {
+        "created": 329296,
+        "read": 329408,
+        "exported": 338384
+      },
+      {
+        "created": 329296,
+        "read": 329360,
+        "exported": 338336
+      }
+    ],
+    "mss": [
+      {
+        "created": 20340984,
+        "read": 20347880,
+        "exported": 20343712
+      },
+      {
+        "created": 20350064,
+        "read": 20348440,
+        "exported": 20341544
+      }
+    ],
+    "mst": [
+      {
+        "created": 7459312,
+        "read": 21235344,
+        "exported": 21242856
+      },
+      {
+        "created": 7459384,
+        "read": 21252576,
+        "exported": 21260088
+      }
+    ]
+  },
+  "kind:composedModel": {
+    "plain": [
+      {
+        "created": 529464,
+        "read": 529480,
+        "exported": 538456
+      },
+      {
+        "created": 529344,
+        "read": 529032,
+        "exported": 538008
+      }
+    ],
+    "mss": [
+      {
+        "created": 41446664,
+        "read": 41453344,
+        "exported": 41441312
+      },
+      {
+        "created": 41389448,
+        "read": 41396032,
+        "exported": 41375640
+      }
+    ],
+    "mst": [
+      {
+        "created": 12474960,
+        "read": 47280680,
+        "exported": 47282408
+      },
+      {
+        "created": 12472400,
+        "read": 47258152,
+        "exported": 47259880
+      }
+    ]
+  },
+  "kind:arrayOfStrings": {
+    "plain": [
+      {
+        "created": 1558160,
+        "read": 1558392,
+        "exported": 1567368
+      },
+      {
+        "created": 1569296,
+        "read": 1569456,
+        "exported": 1578432
+      }
+    ],
+    "mss": [
+      {
+        "created": 15896960,
+        "read": 15905616,
+        "exported": 15930688
+      },
+      {
+        "created": 15931384,
+        "read": 15945928,
+        "exported": 15943888
+      }
+    ],
+    "mst": [
+      {
+        "created": 17522104,
+        "read": 35961376,
+        "exported": 35951648
+      },
+      {
+        "created": 17359208,
+        "read": 35631816,
+        "exported": 35641744
+      }
+    ]
+  },
+  "kind:arrayOfModels": {
+    "plain": [
+      {
+        "created": 1569296,
+        "read": 1569312,
+        "exported": 1578288
+      },
+      {
+        "created": 1569296,
+        "read": 1569456,
+        "exported": 1578432
+      }
+    ],
+    "mss": [
+      {
+        "created": 64946248,
+        "read": 64960736,
+        "exported": 64910808
+      },
+      {
+        "created": 64949296,
+        "read": 64963088,
+        "exported": 64922848
+      }
+    ],
+    "mst": [
+      {
+        "created": 35686016,
+        "read": 90899568,
+        "exported": 90899872
+      },
+      {
+        "created": 35684736,
+        "read": 90911672,
+        "exported": 90911976
+      }
+    ]
+  }
+}
