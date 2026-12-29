@@ -477,7 +477,7 @@ pnpm bench
 - **Actions lose `this` when you pull them out.** `const { setPrice } = car` breaks; call `car.setPrice()`.
 - **State is not protected.** You can change it outside an action. MobX only warns in development, and only while something observes the value.
 - **`toJS` is not reactive.** It is an action, so `autorun(() => store.toJS())` runs only once. `JSON.stringify(store)` is reactive and exports the same data.
-- **`types.frozen` values are shared, not copied.** What `toJS` exports, and a copy of a model, hold the same object as the store, so edits inside it show up in all of them, without updating the screen.
+- **`types.frozen` values are shared, not copied.** What `toJS` exports, and a copy of a model, hold the same object as the store, so edits inside it show up in all of them, without updating the screen. A `Map` or `Set` in it becomes `{}` in `JSON.stringify`, so turn it into an array before you save it.
 - **Small project.** One maintainer and a small community.
 
 ### mobx-state-tree
