@@ -143,7 +143,7 @@ car.toJS!(); // back to plain JSON. It is always there, the ! is only for TypeSc
 | `types.array(type)` | A list of values or models |
 | `types.maybeNull(type)` | The type, `null` or `undefined` |
 | `types.optional(type)` | The type or `undefined` |
-| `types.frozen<T>()` | Any value except `null` or `undefined`, with the TypeScript type you give it |
+| `types.frozen<T>()` | Any value except `null` or `undefined`, with the TypeScript type you give it. Replace it to update the screen: MobX does not see edits inside it |
 | `types.constant<T>()` | A value that MobX does not observe |
 | `types.compose(A, B, …)` | One model with everything from the others |
 
@@ -477,7 +477,7 @@ pnpm bench
 - **Actions lose `this` when you pull them out.** `const { setPrice } = car` breaks; call `car.setPrice()`.
 - **State is not protected.** You can change it outside an action. MobX only warns in development, and only while something observes the value.
 - **`toJS` is not reactive.** It is an action, so `autorun(() => store.toJS())` runs only once. `JSON.stringify(store)` is reactive and exports the same data.
-- **`types.frozen` values are shared, not copied.** What `toJS` exports, and a copy of a model, hold the same object as the store, so later edits show up in it.
+- **`types.frozen` values are shared, not copied.** What `toJS` exports, and a copy of a model, hold the same object as the store, so edits inside it show up in all of them, without updating the screen.
 - **Small project.** One maintainer and a small community.
 
 ### mobx-state-tree

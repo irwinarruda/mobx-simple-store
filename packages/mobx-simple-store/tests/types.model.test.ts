@@ -289,6 +289,30 @@ describe("types.model", () => {
     expect(store.toJS!()).toStrictEqual(data);
     expect(Object.keys(store).sort()).toStrictEqual(["folders", "name"]);
   });
+  test("types.frozen must keep the object and only observe its replacement", () => {
+    const first = { user: { name: "a" } };
+    const second = { user: { name: "c" } };
+    const store = types
+      .model({
+        data: types.frozen<typeof first>(),
+        nullable: types.maybeNull(types.frozen<typeof first>()),
+      })
+      .create({ data: first, nullable: first });
+    const names: (string | undefined)[] = [];
+    const stop = autorun(() => {
+      names.push(store.data.user.name, store.nullable?.user.name);
+    });
+    expect(store.data).toBe(first);
+    expect(store.nullable).toBe(first);
+    store.data.user.name = "b";
+    expect(names).toStrictEqual(["a", "a"]);
+    store.data = second;
+    expect(names).toStrictEqual(["a", "a", "c", "b"]);
+    store.nullable = null;
+    expect(names).toStrictEqual(["a", "a", "c", "b", "c", undefined]);
+    expect(store.toJS!().data).toBe(second);
+    stop();
+  });
   test("data from types.frozen must be written as plain data", () => {
     const Point = types.model({ x: types.number });
     const store = types
