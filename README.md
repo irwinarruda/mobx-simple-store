@@ -413,9 +413,9 @@ MSS is ahead or level for every type. `frozen` holds the object you give it as a
 | Bundle size, without MobX | MSS | MST | Smaller |
 | --- | ---: | ---: | ---: |
 | What a typical store imports, minified | 6.4 kB | 68.3 kB | **MSS 11×** |
-| What a typical store imports, gzip | 2.4 kB | 19.8 kB | **MSS 8.2×** |
-| What a typical store imports, brotli | 2.2 kB | 17.8 kB | **MSS 8.0×** |
-| The whole library, gzip | 2.5 kB | 23.2 kB | **MSS 9.2×** |
+| What a typical store imports, gzip | 2.4 kB | 19.8 kB | **MSS 8.3×** |
+| What a typical store imports, brotli | 2.2 kB | 17.8 kB | **MSS 8.2×** |
+| The whole library, gzip | 2.5 kB | 23.2 kB | **MSS 9.3×** |
 
 <!-- /benchmark:size -->
 
