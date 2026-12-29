@@ -147,11 +147,17 @@ car.toJS!(); // back to plain JSON. It is always there, the ! is only for TypeSc
 | `types.constant<T>()` | A value that MobX does not observe |
 | `types.compose(A, B, …)` | One model with everything from the others |
 
-Creating a model without required data throws, with the path to it: `[mobx-simple-store] Error at /cars[0]: Missing data for property "price"`.
+Creating a model without required data throws, with the path to it: `[mobx-simple-store] Error at /cars[0]: Missing data for property "price"`. Writing incomplete JSON over a model throws the same way, and that model keeps its old values.
+
+What a write does depends on what you give it:
+
+- **Plain JSON** updates the model that is already there, so whoever holds it sees the new values. A list keeps being the same list, with new models inside.
+- **A model or list from a store** is copied. That is why swapping works: `[list[0], list[1]] = [list[1], list[0]]`.
+- **A reordered or filtered list** assigned back to itself keeps the same models.
 
 ### Views and actions
 
-Views are getters that MobX caches while something observes them. Actions change the state. Functions can use each other through `this`, in any order, even inside the same block.
+Views are getters that MobX caches while something observes them. A view can also be a function with arguments, which is reactive but not cached. Actions change the state. Functions can use each other through `this`, in any order, even inside the same block.
 
 ```ts
 const Counter = types.model({ count: types.number });
@@ -463,16 +469,15 @@ pnpm bench
 **Cons**
 
 - **Lists are rebuilt.** Assigning new JSON to a list creates all of its models again, even the unchanged ones, so every row on the screen draws again. A single nested model is updated in place.
-- **No runtime validation.** A `price` that arrives as `"abc"` is stored as it is. Missing data throws when a model is created, as a string and not an `Error`, but writing incomplete JSON over an existing model stores `undefined` without a warning.
+- **No runtime validation.** Missing data throws, but a `price` that arrives as `"abc"` is stored as it is.
+- **A failed write is not undone.** Missing data is checked one model at a time, so when a nested model fails, what was written before it stays.
 - **Fewer types.** No map, enumeration, literal, general union, date, identifier or reference, and an array cannot hold another array directly.
 - **No default values.** `types.optional` means "can be `undefined`", not "has a default" as in MST.
 - **No snapshots, patches, middleware, lifecycle hooks or access to the parent**, so undo and time travel are yours to build.
-- **Views are only getters.** A view that takes arguments throws when the store is created.
 - **Actions lose `this` when you pull them out.** `const { setPrice } = car` breaks; call `car.setPrice()`.
 - **State is not protected.** You can change it outside an action. MobX only warns in development, and only while something observes the value.
+- **`toJS` is not reactive.** It is an action, so `autorun(() => store.toJS())` runs only once. `JSON.stringify(store)` is reactive and exports the same data.
 - **`toJS` does not copy `types.frozen` values.** The export holds the same object as the store, so later edits show up in it.
-- **Index writes copy.** `list[0] = list[1]` copies the values into the model already at that index, so swapping two items that way loses one. Assign the reordered list instead.
-- **A `null` model or list comes back as `undefined`**, so it is missing from the exported JSON.
 - **Small project.** One maintainer and a small community.
 
 ### mobx-state-tree

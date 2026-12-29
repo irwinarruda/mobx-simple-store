@@ -2,10 +2,10 @@ import {
   IArrayWillChange,
   IArrayWillSplice,
   intercept,
-  isObservable,
   observable,
 } from "mobx";
 
+import { isNode } from "@utils/isNode";
 import { isNullOrUndefined } from "@utils/isNullOrUndefined";
 import { joinPaths } from "@utils/joinPaths";
 import { mssError } from "@utils/mssError";
@@ -83,7 +83,7 @@ export class MSSArray<Child> {
     if (
       !isNullOrUndefined(currentModel) &&
       !isNullOrUndefined(change.newValue) &&
-      !isObservable(change.newValue)
+      !isNode(change.newValue)
     ) {
       currentModel._hydrate(change.newValue, joinPaths(currentPath, index));
       return null;

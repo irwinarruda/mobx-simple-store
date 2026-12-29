@@ -1,7 +1,8 @@
-import { isObservable, isObservableArray } from "mobx";
+import { isObservableArray } from "mobx";
 
 import { SetObservableParams } from "@utils-types/SetObservableParams";
 import { hiddenKey } from "./hiddenKey";
+import { isNode } from "./isNode";
 import { isNullOrUndefined } from "./isNullOrUndefined";
 import { joinPaths } from "./joinPaths";
 import { mssError } from "./mssError";
@@ -23,7 +24,6 @@ export function defineNode({
     : instance!.create(initialValue, path);
   Object.defineProperty(observableData, name, {
     enumerable: true,
-    configurable: true,
     set(data) {
       const node = this[key];
       if (isNullOrUndefined(data)) {
@@ -36,7 +36,7 @@ export function defineNode({
         this[key] = data;
       } else if (data === node) {
         return;
-      } else if (isNullOrUndefined(node) || isObservable(data)) {
+      } else if (isNullOrUndefined(node) || isNode(data)) {
         // A model or list that comes from a store is copied into a new one, because
         // writing over the old one would lose it when two properties are swapped
         this[key] = instance!.create(data, path);

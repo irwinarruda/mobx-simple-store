@@ -164,6 +164,10 @@ describe("types.model", () => {
         todo: [{ x: 3 }],
         done: [{ x: 4 }, { x: 5 }],
       });
+    const seen: number[][] = [];
+    const dispose = autorun(() => {
+      seen.push([store.start.x, store.todo.length]);
+    });
     [store.start, store.end] = [store.end!, store.start];
     [store.todo, store.done] = [store.done, store.todo];
     expect(store.toJS!()).toStrictEqual({
@@ -172,6 +176,12 @@ describe("types.model", () => {
       todo: [{ x: 4 }, { x: 5 }],
       done: [{ x: 3 }],
     });
+    dispose();
+    expect(seen).toStrictEqual([
+      [1, 1],
+      [2, 1],
+      [2, 2],
+    ]);
     store.start.x = 10;
     expect(store.start.double).toBe(20);
     expect(store.end!.x).toBe(1);
@@ -189,6 +199,30 @@ describe("types.model", () => {
     store.am = cast([{ n: 2 }]);
     expect(store.am).toBe(am);
     expect(am[0].n).toBe(2);
+  });
+  test("data from types.frozen must be written as plain data", () => {
+    const Point = types.model({ x: types.number });
+    const store = types
+      .model({
+        point: Point,
+        points: types.array(Point),
+        cache: types.frozen<any>(),
+      })
+      .create({
+        point: { x: 1 },
+        points: [{ x: 1 }],
+        cache: { point: { x: 2 }, points: [{ x: 3 }] },
+      });
+    const { point, points } = store;
+    const [first] = points;
+    store.point = store.cache.point;
+    points[0] = store.cache.point;
+    expect(store.point).toBe(point);
+    expect(points[0]).toBe(first);
+    expect([point.x, first.x]).toStrictEqual([2, 2]);
+    store.points = store.cache.points;
+    expect(store.points).toBe(points);
+    expect(points[0].x).toBe(3);
   });
   test("null must stay null", () => {
     const Point = types.model({ x: types.number });
@@ -232,7 +266,30 @@ describe("types.model", () => {
       seen.push(store.hasSecond);
     });
     expect(store.byId(1)).toBe(store.items[0]);
+    expect(Object.keys(store)).toStrictEqual(["items"]);
     runInAction(() => store.items.push({ id: 2 }));
+    dispose();
+    expect(seen).toStrictEqual([false, true]);
+  });
+  test("a view that replaces an action must be reactive", () => {
+    const store = types
+      .model({ n: types.number })
+      .actions({
+        isOver(limit: number) {
+          return this.n < limit;
+        },
+      })
+      .views({
+        isOver(limit: number) {
+          return this.n > limit;
+        },
+      })
+      .create({ n: 1 });
+    const seen: boolean[] = [];
+    const dispose = autorun(() => {
+      seen.push(store.isOver(2));
+    });
+    runInAction(() => (store.n = 3));
     dispose();
     expect(seen).toStrictEqual([false, true]);
   });

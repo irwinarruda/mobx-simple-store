@@ -66,7 +66,6 @@ export class MSSModel<
         }
         // Maybe change this to a more optimal way if there is problem with rendering
         for (const key of keys) {
-          // since I'm setting every value, the low order _hydrate will allways be called
           self[key] = data[key];
         }
       },
@@ -103,7 +102,6 @@ export class MSSModel<
   ): ParseModel<this> {
     const observableData = {} as any;
     const observableOptions = {} as any;
-    const hiddenKeys: string[] = [];
     for (const [name, instance] of Object.entries<any>(
       this.currentObservables as Record<string, any>
     )) {
@@ -112,9 +110,6 @@ export class MSSModel<
       let child = instance;
       while (MSSOptional.isOptional(child)) {
         child = child.child;
-      }
-      if (MSSModel.isModel(child) || MSSArray.isArray(child)) {
-        hiddenKeys.push(hiddenKey(name));
       }
       MSSModel.applyObservable({
         observableData,
@@ -139,8 +134,10 @@ export class MSSModel<
     const views = Object.getOwnPropertyDescriptors(this.currentViews);
     for (const [key, view] of Object.entries<PropertyDescriptor>(views)) {
       if (typeof view.value === "function") {
-        // A view that takes arguments has no single value to cache
+        // A view that takes arguments has no single value to cache. `false` also
+        // clears the option of an action with the same name.
         view.enumerable = false;
+        observableOptions[key] = false;
       } else {
         observableOptions[key] = computed;
       }
@@ -150,8 +147,10 @@ export class MSSModel<
     const store = makeObservable(observableData, observableOptions);
     // MobX makes every observable enumerable, and only the public names should be
     // seen by JSON.stringify and by copies like `{ ...store }`
-    for (const key of hiddenKeys) {
-      Object.defineProperty(store, key, { enumerable: false });
+    for (const name of Object.keys(this.currentObservables)) {
+      if (hiddenKey(name) in store) {
+        Object.defineProperty(store, hiddenKey(name), { enumerable: false });
+      }
     }
     return store;
   }
