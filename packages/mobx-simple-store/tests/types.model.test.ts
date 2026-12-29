@@ -1,3 +1,5 @@
+import { autorun, runInAction } from "mobx";
+
 import { hiddenKey } from "@utils/hiddenKey";
 import { cast, types } from "../src";
 
@@ -142,6 +144,97 @@ describe("types.model", () => {
     expect(store.mo).toHaveProperty("change");
     expect(store.mo).toHaveProperty("quint");
     expect(store.mo!.n).toBe(3);
+  });
+  test("swapping two properties must not lose any of them", () => {
+    const Point = types.model({ x: types.number }).views({
+      get double() {
+        return this.x * 2;
+      },
+    });
+    const store = types
+      .model({
+        start: Point,
+        end: types.maybeNull(Point),
+        todo: types.array(Point),
+        done: types.array(Point),
+      })
+      .create({
+        start: { x: 1 },
+        end: { x: 2 },
+        todo: [{ x: 3 }],
+        done: [{ x: 4 }, { x: 5 }],
+      });
+    [store.start, store.end] = [store.end!, store.start];
+    [store.todo, store.done] = [store.done, store.todo];
+    expect(store.toJS!()).toStrictEqual({
+      start: { x: 2 },
+      end: { x: 1 },
+      todo: [{ x: 4 }, { x: 5 }],
+      done: [{ x: 3 }],
+    });
+    store.start.x = 10;
+    expect(store.start.double).toBe(20);
+    expect(store.end!.x).toBe(1);
+  });
+  test("plain data must update the model or list that is already there", () => {
+    const store = model.create({ ...createModelData(), am: [{ n: 1 }] });
+    const { m, am } = store;
+    const [item] = am;
+    store.m = cast({ n: 7 });
+    expect(store.m).toBe(m);
+    expect(m.n).toBe(7);
+    // A list assigned to itself keeps its models
+    store.am = am;
+    expect(store.am[0]).toBe(item);
+    store.am = cast([{ n: 2 }]);
+    expect(store.am).toBe(am);
+    expect(am[0].n).toBe(2);
+  });
+  test("null must stay null", () => {
+    const Point = types.model({ x: types.number });
+    const store = types
+      .model({
+        point: types.maybeNull(Point),
+        points: types.maybeNull(types.array(Point)),
+        list: types.array(types.maybeNull(Point)),
+        missing: types.maybeNull(Point),
+      })
+      .create({ point: null, points: null, list: [null, undefined] });
+    const empty = {
+      point: null,
+      points: null,
+      list: [null, undefined],
+      missing: undefined,
+    };
+    expect(store.toJS!()).toStrictEqual(empty);
+    store.point = { x: 1 };
+    store.points = cast([{ x: 1 }]);
+    store.list[0] = { x: 1 };
+    store.point = null;
+    store.points = null;
+    store.list[0] = null;
+    expect(store.toJS!()).toStrictEqual(empty);
+  });
+  test("views that take arguments must work and be reactive", () => {
+    const store = types
+      .model({ items: types.array(types.model({ id: types.number })) })
+      .views({
+        byId(id: number) {
+          return this.items.find((item) => item.id === id);
+        },
+        get hasSecond() {
+          return !!this.byId(2);
+        },
+      })
+      .create({ items: [{ id: 1 }] });
+    const seen: boolean[] = [];
+    const dispose = autorun(() => {
+      seen.push(store.hasSecond);
+    });
+    expect(store.byId(1)).toBe(store.items[0]);
+    runInAction(() => store.items.push({ id: 2 }));
+    dispose();
+    expect(seen).toStrictEqual([false, true]);
   });
   test("types.array(types.model) must work after pushed a new object", () => {
     const store = model.create(createModelData());

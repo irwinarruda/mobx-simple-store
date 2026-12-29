@@ -166,6 +166,24 @@ describe("types.array of models", () => {
     expect(items[0]).toBe(first);
     expectModels(items, [9, 1, 2]);
   });
+  test("swapping models by index must not lose any of them", () => {
+    const { items } = createStore();
+    [items[0], items[2]] = [items[2], items[0]];
+    expectModels(items, [2, 1, 3]);
+    items[0].increment();
+    expectModels(items, [3, 1, 3]);
+  });
+  test("setting an index to a model must create a copy", () => {
+    const { items } = createStore();
+    const [first, second] = items;
+    items[0] = second;
+    items[1] = second;
+    expect(items[0]).not.toBe(second);
+    expect(items[1]).toBe(second);
+    second.increment();
+    expect(first.n).toBe(3);
+    expectModels(items, [1, 2, 2]);
+  });
   test("setting an index must work with empty values", () => {
     const { optionalItems } = createStore();
     optionalItems[0] = undefined;

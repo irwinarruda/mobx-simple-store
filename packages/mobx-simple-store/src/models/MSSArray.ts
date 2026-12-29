@@ -2,11 +2,10 @@ import {
   IArrayWillChange,
   IArrayWillSplice,
   intercept,
+  isObservable,
   observable,
 } from "mobx";
 
-import { SetObservableParams } from "@utils-types/SetObservableParams";
-import { hiddenKey } from "@utils/hiddenKey";
 import { isNullOrUndefined } from "@utils/isNullOrUndefined";
 import { joinPaths } from "@utils/joinPaths";
 import { mssError } from "@utils/mssError";
@@ -53,7 +52,7 @@ export class MSSArray<Child> {
     return Object.defineProperty(observableArray, "toJS", {
       value(this: any[], args?: { includeViews?: boolean }) {
         return hasModelChild
-          ? this.map((item) => item?.toJS(args))
+          ? this.map((item) => (isNullOrUndefined(item) ? item : item.toJS(args)))
           : this.slice();
       },
     });
@@ -76,11 +75,17 @@ export class MSSArray<Child> {
       return change;
     }
     const currentModel = object[index];
+    if (change.newValue === currentModel) {
+      return null;
+    }
+    // Plain data updates the model that is already there. A model is copied into a new
+    // one, because writing over the old one would lose it when two items are swapped.
     if (
       !isNullOrUndefined(currentModel) &&
-      !isNullOrUndefined(change.newValue)
+      !isNullOrUndefined(change.newValue) &&
+      !isObservable(change.newValue)
     ) {
-      currentModel._hydrate(change.newValue);
+      currentModel._hydrate(change.newValue, joinPaths(currentPath, index));
       return null;
     }
     change.newValue = this.parseReadablesToModels(
@@ -108,7 +113,7 @@ export class MSSArray<Child> {
     for (let index in readables) {
       const readable = readables[index];
       if (isNullOrUndefined(readable)) {
-        observableValues.push(undefined);
+        observableValues.push(readable);
       } else if (removedModels.delete(readable)) {
         observableValues.push(readable);
       } else {
@@ -125,60 +130,5 @@ export class MSSArray<Child> {
 
   public static isArray(value: any) {
     return value instanceof MSSArray;
-  }
-
-  public static setObservable({
-    observableData,
-    name,
-    instance,
-    initialValue,
-    isNullable = false,
-    currentPath = "",
-  }: SetObservableParams<MSSArray<any>>) {
-    const path = joinPaths(currentPath, name);
-    if (!isNullable) {
-      observableData[hiddenKey(name)] = instance!.create(initialValue, path);
-      Object.defineProperty(observableData, name, {
-        set(updatedData) {
-          if (isNullOrUndefined(updatedData)) {
-            mssError({
-              message:
-                "Cannot set undefined data. Try wrapping the model with types.optional or types.maybeNull",
-            });
-          }
-          this[hiddenKey(name)].replace(updatedData);
-        },
-        get() {
-          return this[hiddenKey(name)];
-        },
-      });
-    } else {
-      if (isNullOrUndefined(initialValue)) {
-        observableData[hiddenKey(name)] = undefined;
-      } else {
-        observableData[hiddenKey(name)] = instance!.create(initialValue, path);
-      }
-      Object.defineProperty(observableData, name, {
-        set(updatedData) {
-          if (isNullOrUndefined(updatedData)) {
-            this[hiddenKey(name)] = undefined;
-          } else {
-            if (isNullOrUndefined(this[hiddenKey(name)])) {
-              this[hiddenKey(name)] = instance!.create(updatedData, path);
-            } else {
-              this[hiddenKey(name)].replace(updatedData);
-            }
-          }
-        },
-        get() {
-          return this[hiddenKey(name)];
-        },
-      });
-    }
-  }
-
-  public static setObservableOptions(observableOptions: any, name: string) {
-    observableOptions[name] = false;
-    observableOptions[hiddenKey(name)] = observable;
   }
 }

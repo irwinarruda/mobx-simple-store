@@ -4,11 +4,10 @@ import { ParseJSON } from "@utils-types/ParseJSON";
 import { Merge } from "@utils-types/Merge";
 import { ParseModel, ToModel } from "@utils-types/ParseModel";
 import { ApplyObservableParams } from "@utils-types/ApplyObservableParams";
-import { SetObservableParams } from "@utils-types/SetObservableParams";
+import { defineNode } from "@utils/defineNode";
 import { hiddenKey } from "@utils/hiddenKey";
 import { isGenerator } from "@utils/isGenerator";
 import { isNullOrUndefined } from "@utils/isNullOrUndefined";
-import { joinPaths } from "@utils/joinPaths";
 import { mssError } from "@utils/mssError";
 import { safeAssign } from "@utils/safeAssign";
 import { MSSArray } from "./MSSArray";
@@ -49,15 +48,24 @@ export class MSSModel<
           args!.includeViews
         ) {
           for (const key of Object.keys(currentViewsClosure as any)) {
-            data[key as keyof typeof data] = self[key];
+            const value = self[key];
+            if (typeof value !== "function") {
+              data[key as keyof typeof data] = value;
+            }
           }
         }
         return data;
       },
-      _hydrate(data: any) {
+      _hydrate(data: any, currentPath?: string) {
         const self = this as any;
+        const observables = initialObservables as any;
+        const keys = Object.keys(observables);
+        // Before any write, so that a model with missing data keeps its old values
+        for (const key of keys) {
+          validateRequired(observables[key], key, data[key], currentPath);
+        }
         // Maybe change this to a more optimal way if there is problem with rendering
-        for (const key of Object.keys(initialObservables as any)) {
+        for (const key of keys) {
           // since I'm setting every value, the low order _hydrate will allways be called
           self[key] = data[key];
         }
@@ -95,39 +103,28 @@ export class MSSModel<
   ): ParseModel<this> {
     const observableData = {} as any;
     const observableOptions = {} as any;
+    const hiddenKeys: string[] = [];
     for (const [name, instance] of Object.entries<any>(
       this.currentObservables as Record<string, any>
     )) {
-      if (MSSOptional.isOptional(instance)) {
-        let child = instance.child;
-        while (MSSOptional.isOptional(child)) {
-          child = child.child;
-        }
-        MSSModel.applyObservable({
-          observableData,
-          observableOptions,
-          name,
-          instance: child,
-          initialValue: initialData[name as keyof ParseJSON<this>],
-          currentPath,
-          isNullable: true,
-        });
-      } else {
-        if (isNullOrUndefined(initialData[name as keyof ParseJSON<this>])) {
-          mssError({
-            message: `Missing data for property "${name}"`,
-            currentPath,
-          });
-        }
-        MSSModel.applyObservable({
-          observableData,
-          observableOptions,
-          name,
-          instance,
-          initialValue: initialData[name as keyof ParseJSON<this>],
-          currentPath,
-        });
+      const initialValue = initialData[name as keyof ParseJSON<this>];
+      validateRequired(instance, name, initialValue, currentPath);
+      let child = instance;
+      while (MSSOptional.isOptional(child)) {
+        child = child.child;
       }
+      if (MSSModel.isModel(child) || MSSArray.isArray(child)) {
+        hiddenKeys.push(hiddenKey(name));
+      }
+      MSSModel.applyObservable({
+        observableData,
+        observableOptions,
+        name,
+        instance: child,
+        initialValue,
+        currentPath,
+        isNullable: child !== instance,
+      });
     }
 
     for (const key of Object.keys(this.currentActions as Record<string, any>)) {
@@ -139,15 +136,24 @@ export class MSSModel<
       }
     }
 
-    Object.defineProperties(
-      observableData,
-      Object.getOwnPropertyDescriptors(this.currentViews)
-    );
-    for (const key of Object.keys(this.currentViews as Record<string, any>)) {
-      observableOptions[key] = computed;
+    const views = Object.getOwnPropertyDescriptors(this.currentViews);
+    for (const [key, view] of Object.entries<PropertyDescriptor>(views)) {
+      if (typeof view.value === "function") {
+        // A view that takes arguments has no single value to cache
+        view.enumerable = false;
+      } else {
+        observableOptions[key] = computed;
+      }
     }
+    Object.defineProperties(observableData, views);
 
-    return makeObservable(observableData, observableOptions);
+    const store = makeObservable(observableData, observableOptions);
+    // MobX makes every observable enumerable, and only the public names should be
+    // seen by JSON.stringify and by copies like `{ ...store }`
+    for (const key of hiddenKeys) {
+      Object.defineProperty(store, key, { enumerable: false });
+    }
+    return store;
   }
 
   public getProperties() {
@@ -171,26 +177,17 @@ export class MSSModel<
     currentPath,
     isNullable = false,
   }: ApplyObservableParams) {
-    if (MSSModel.isModel(instance)) {
-      MSSModel.setObservable({
+    if (MSSModel.isModel(instance) || MSSArray.isArray(instance)) {
+      defineNode({
         observableData,
         name,
         instance,
         initialValue,
-        isNullable: isNullable,
+        isNullable,
         currentPath,
       });
-      MSSModel.setObservableOptions(observableOptions, name);
-    } else if (MSSArray.isArray(instance)) {
-      MSSArray.setObservable({
-        observableData,
-        name,
-        instance,
-        initialValue,
-        isNullable: isNullable,
-        currentPath,
-      });
-      MSSArray.setObservableOptions(observableOptions, name);
+      observableOptions[name] = false;
+      observableOptions[hiddenKey(name)] = observable;
     } else if (MSSConstant.isConstant(instance)) {
       MSSConstant.setObservable({
         observableData,
@@ -203,59 +200,15 @@ export class MSSModel<
       observableOptions[name] = observable;
     }
   }
+}
 
-  public static setObservable({
-    observableData,
-    name,
-    instance,
-    initialValue,
-    isNullable = false,
-    currentPath = "",
-  }: SetObservableParams<MSSModel<any, any, any>>) {
-    const path = joinPaths(currentPath, name);
-    if (!isNullable) {
-      observableData[hiddenKey(name)] = instance!.create(initialValue, path);
-      Object.defineProperty(observableData, name, {
-        set(updatedData) {
-          if (isNullOrUndefined(updatedData)) {
-            mssError({
-              message:
-                "Cannot set undefined data. Try wrapping the model with types.optional or types.maybeNull",
-            });
-          }
-          this[hiddenKey(name)]._hydrate(updatedData);
-        },
-        get() {
-          return this[hiddenKey(name)];
-        },
-      });
-    } else {
-      if (isNullOrUndefined(initialValue)) {
-        observableData[hiddenKey(name)] = undefined;
-      } else {
-        observableData[hiddenKey(name)] = instance!.create(initialValue, path);
-      }
-      Object.defineProperty(observableData, name, {
-        set(updatedData) {
-          if (isNullOrUndefined(updatedData)) {
-            this[hiddenKey(name)] = undefined;
-          } else {
-            if (isNullOrUndefined(this[hiddenKey(name)])) {
-              this[hiddenKey(name)] = instance!.create(updatedData, path);
-            } else {
-              this[hiddenKey(name)]._hydrate(updatedData);
-            }
-          }
-        },
-        get() {
-          return this[hiddenKey(name)];
-        },
-      });
-    }
-  }
-
-  public static setObservableOptions(observableOptions: any, name: string) {
-    observableOptions[name] = false;
-    observableOptions[hiddenKey(name)] = observable;
+function validateRequired(
+  type: any,
+  name: string,
+  value: any,
+  currentPath?: string
+) {
+  if (!MSSOptional.isOptional(type) && isNullOrUndefined(value)) {
+    mssError({ message: `Missing data for property "${name}"`, currentPath });
   }
 }

@@ -15,7 +15,7 @@ export function mssError({
   }
   errorMessage += `: ${message}`;
   if (type === 'error') {
-    throw errorMessage;
+    throw new Error(errorMessage);
   }
   (console[type] as any)(errorMessage);
 }
