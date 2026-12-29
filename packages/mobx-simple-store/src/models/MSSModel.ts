@@ -23,6 +23,8 @@ export class MSSModel<
   private currentViews: Views;
   private currentActions: Actions;
   private userActions: Actions;
+  private viewDescriptors: Record<string, PropertyDescriptor>;
+  private hiddenKeys: string[];
 
   constructor(
     initialObservables: Observables,
@@ -32,6 +34,14 @@ export class MSSModel<
     this.currentObservables = initialObservables;
     this.currentViews = initialViews || ({} as Views);
     const currentViewsClosure = this.currentViews;
+    this.viewDescriptors = Object.getOwnPropertyDescriptors(this.currentViews);
+    for (const view of Object.values(this.viewDescriptors)) {
+      // MobX hides getters and actions in the same way
+      view.enumerable = false;
+    }
+    this.hiddenKeys = Object.entries(initialObservables)
+      .filter(([, type]) => hasNode(unwrapOptional(type)))
+      .map(([name]) => hiddenKey(name));
     this.userActions = initialActions || ({} as Actions);
     this.currentActions = {
       toJS(args?: { includeViews?: boolean }) {
@@ -107,10 +117,7 @@ export class MSSModel<
     )) {
       const initialValue = initialData[name as keyof ParseJSON<this>];
       validateRequired(instance, name, initialValue, currentPath);
-      let child = instance;
-      while (MSSOptional.isOptional(child)) {
-        child = child.child;
-      }
+      const child = unwrapOptional(instance);
       MSSModel.applyObservable({
         observableData,
         observableOptions,
@@ -131,26 +138,22 @@ export class MSSModel<
       }
     }
 
-    const views = Object.getOwnPropertyDescriptors(this.currentViews);
-    for (const [key, view] of Object.entries<PropertyDescriptor>(views)) {
-      if (typeof view.value === "function") {
+    Object.defineProperties(observableData, this.viewDescriptors);
+    for (const key of Object.keys(this.viewDescriptors)) {
+      if (typeof this.viewDescriptors[key].value === "function") {
         // A view that takes arguments has no single value to cache. `false` also
         // clears the option of an action with the same name.
-        view.enumerable = false;
         observableOptions[key] = false;
       } else {
         observableOptions[key] = computed;
       }
     }
-    Object.defineProperties(observableData, views);
 
     const store = makeObservable(observableData, observableOptions);
     // MobX makes every observable enumerable, and only the public names should be
     // seen by JSON.stringify and by copies like `{ ...store }`
-    for (const name of Object.keys(this.currentObservables)) {
-      if (hiddenKey(name) in store) {
-        Object.defineProperty(store, hiddenKey(name), { enumerable: false });
-      }
+    for (const key of this.hiddenKeys) {
+      Object.defineProperty(store, key, { enumerable: false });
     }
     return store;
   }
@@ -176,7 +179,7 @@ export class MSSModel<
     currentPath,
     isNullable = false,
   }: ApplyObservableParams) {
-    if (MSSModel.isModel(instance) || MSSArray.isArray(instance)) {
+    if (hasNode(instance)) {
       defineNode({
         observableData,
         name,
@@ -199,6 +202,18 @@ export class MSSModel<
       observableOptions[name] = observable;
     }
   }
+}
+
+// Models and lists are kept in a hidden key. See `defineNode`.
+function hasNode(type: any) {
+  return MSSModel.isModel(type) || MSSArray.isArray(type);
+}
+
+function unwrapOptional(type: any) {
+  while (MSSOptional.isOptional(type)) {
+    type = type.child;
+  }
+  return type;
 }
 
 function validateRequired(
