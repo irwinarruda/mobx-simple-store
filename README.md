@@ -46,6 +46,33 @@ interface ICar extends ParseJSON<typeof Car> {}
  */
 ```
 
+### Actions and views
+
+Functions and views can use each other through `this`, in any order, even inside the same block. `.actions()` and `.views()` return a new model, so always use the returned one.
+
+```ts
+const Counter = types.model({ count: types.number });
+
+const DoubleCounter = Counter.views({
+  get double() {
+    return this.count * 2;
+  },
+}).actions({
+  incrementTwice() {
+    this.increment(2);
+  },
+  increment(amount: number) {
+    this.count += amount;
+  },
+});
+// Counter still has no actions or views
+```
+
+TypeScript needs some help in two cases:
+
+- A function that sometimes returns `this`, or returns a copy like `{ ...this }`, needs an explicit return type.
+- If a callback argument inside a getter is an implicit `any`, move the getter to its own `.views` block or give it a return type.
+
 ### Controller
 
 Usually, **Models** don't have `actions/functions` in my workflows, but we can use the **Controller** pattern to handle them. The **Controller** is meant to control the UI.
