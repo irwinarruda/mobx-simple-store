@@ -87,8 +87,9 @@ jobs:
           run=$(gh run list --workflow tests.yml --branch main --event push --status success --limit 1 --json databaseId --jq '.[].databaseId')
           if [ -n "$run" ]; then gh run download "$run" --name quality-report --dir main-report; fi
 
+      # Also after a failed install, so that the comment never keeps an old result
       - name: Write the report
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() }}
         env:
           STEPS: ${{ toJSON(steps) }}
           COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -99,7 +100,7 @@ jobs:
           cat quality-report/report.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the report
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: quality-report
@@ -125,6 +126,8 @@ jobs:
           name: quality-report
 
       - name: Create or update the comment
+        # Stops when a command inside a pipe fails, which the default shell does not
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -136,9 +139,9 @@ jobs:
             echo "::notice::A newer push replaced this one, so its own run will report."
             exit 0
           fi
-          marker=$(head -n 1 report.md)
+          export MARKER=$(head -n 1 report.md)
           id=$(gh api --paginate "repos/$REPO/issues/$PULL_REQUEST/comments?per_page=100" \
-            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | head -n 1)
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith(env.MARKER))) | .id' | head -n 1)
           if [ -n "$id" ]; then
             gh api --silent --method PATCH "repos/$REPO/issues/comments/$id" -F body=@report.md
           else

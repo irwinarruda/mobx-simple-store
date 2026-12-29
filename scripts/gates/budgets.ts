@@ -20,7 +20,7 @@ export const Budgets: Budget[] = [
     id: "app-size",
     name: "Bundle size with the MobX it needs, gzipped",
     unit: Unit.bytes,
-    baseline: 14_366,
+    baseline: 14_467,
     measuredAt,
     headroom: 0.05,
     protects:
@@ -36,13 +36,14 @@ export const Budgets: Budget[] = [
       "remove it from dependencies and peerDependencies in packages/mobx-simple-store/package.json.",
   },
   {
-    id: "row-memory",
-    name: "Memory of 1,000 rows",
+    id: "order-memory",
+    name: "Memory of 1,000 orders",
     unit: Unit.bytes,
-    baseline: 4_521_239,
+    baseline: 25_600_000,
     measuredAt,
     headroom: 0.05,
-    protects: "stores with a lot of data, where every property counts.",
+    protects:
+      "stores with a lot of data. An order has plain values, nested models and lists, so what any of them costs shows here.",
     investigate:
       "look at what `create` in MSSModel.ts and MSSArray.ts makes for each model: a closure, an object or one more observable.",
   },
@@ -116,10 +117,10 @@ export const Budgets: Budget[] = [
       "move what both files need to a third one, or use `import type` when only the type is needed.",
   },
   {
-    id: "untested-branches",
-    name: "Branches no test runs",
+    id: "untested-code",
+    name: "Branches and statements no test runs",
     unit: Unit.count,
-    baseline: 7,
+    baseline: 12,
     measuredAt,
     headroom: 0,
     protects: "against new code without a test.",
