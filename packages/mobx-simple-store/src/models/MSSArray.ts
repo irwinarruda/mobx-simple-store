@@ -41,7 +41,7 @@ export class MSSArray<Child> {
     const observableArray = observable.array<any>(
       hasModelChild
         ? this.parseReadablesToModels(initialData, currentPath)
-        : initialData,
+        : Array.from(initialData),
       { deep: false }
     );
     if (hasModelChild) {

@@ -1,4 +1,4 @@
-import { isObservableArray } from "mobx";
+import { isObservableArray, untracked } from "mobx";
 
 import { SetObservableParams } from "@utils-types/SetObservableParams";
 import { hiddenKey } from "./hiddenKey";
@@ -25,7 +25,7 @@ export function defineNode({
   Object.defineProperty(observableData, name, {
     enumerable: true,
     set(data) {
-      const node = this[key];
+      const node = untracked(() => this[key]);
       if (isNullOrUndefined(data)) {
         if (!isNullable) {
           mssError({

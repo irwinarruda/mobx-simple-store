@@ -128,13 +128,6 @@ function saveEnvironment() {
   });
 }
 
-// `undefined` and `null` are the same empty value in MSS, and JSON has no `undefined`
-function normalize(value: any): any {
-  return JSON.parse(
-    JSON.stringify(value, (_, item) => (item === null ? undefined : item))
-  );
-}
-
 async function verify() {
   // The same code as the 10,000 rows, only slower
   const scenarios = [...Scenarios, ...KindScenarios].filter(
@@ -147,7 +140,7 @@ async function verify() {
   ) as Job[];
   const results: Record<string, any[]> = {};
   await runInParallel(jobs, ({ name }, output) => {
-    (results[name] ??= []).push(normalize(output));
+    (results[name] ??= []).push(output);
   });
   const wrong = Object.keys(results).filter(
     (name) =>
@@ -206,6 +199,10 @@ async function measureTimes() {
       );
     }
     save("times", times);
+    // The README shows one date and one set of versions: those of the last complete run
+    if (only.length === 0) {
+      saveEnvironment();
+    }
     console.log(`Round ${round + 1} of ${Rounds}`);
   }
 }
@@ -251,11 +248,15 @@ const Steps: Record<string, () => unknown> = {
 };
 
 const steps = positionals.length > 0 ? positionals : Object.keys(Steps);
-await buildWorkers();
-// The README shows one date and one set of versions: those of the last complete timing
-if (steps.includes("time") && only.length === 0) {
-  saveEnvironment();
+const names = [...Scenarios, ...KindScenarios].map(({ name }) => name);
+const unknown = [
+  ...steps.filter((step) => !(step in Steps)),
+  ...only.filter((name) => !names.includes(name)),
+];
+if (unknown.length > 0 || !(Rounds > 0)) {
+  throw new Error(`Nothing to run for: ${unknown.join(", ") || "ROUNDS"}`);
 }
+await buildWorkers();
 for (const step of steps) {
   console.log(`Running ${step}`);
   await Steps[step]();

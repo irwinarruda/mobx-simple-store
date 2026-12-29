@@ -200,6 +200,95 @@ describe("types.model", () => {
     expect(store.am).toBe(am);
     expect(am[0].n).toBe(2);
   });
+  test("a model can move in the same write that replaces it", () => {
+    const Car = types.model({ name: types.string });
+    const store = types
+      .model({
+        history: types.model({
+          current: Car,
+          previous: types.maybeNull(Car),
+          past: types.array(Car),
+        }),
+      })
+      .create({ history: { current: { name: "a" }, past: [] } });
+    const { history } = store;
+    store.history = cast({
+      current: { name: "b" },
+      previous: history.current,
+      past: [history.current],
+    });
+    expect(history.toJS!()).toStrictEqual({
+      current: { name: "b" },
+      previous: { name: "a" },
+      past: [{ name: "a" }],
+    });
+  });
+  test("a model that holds null must not be lost when it is copied", () => {
+    const Car = types.model({ name: types.string });
+    const store = types
+      .model({ first: Car, second: Car, cars: types.array(Car) })
+      .create({
+        first: { name: "a" },
+        second: { name: "b" },
+        cars: [{ name: "a" }, { name: "b" }],
+      });
+    store.first.name = null as any;
+    store.cars[0].name = null as any;
+    [store.first, store.second] = [store.second, store.first];
+    [store.cars[0], store.cars[1]] = [store.cars[1], store.cars[0]];
+    expect(store.toJS!()).toStrictEqual({
+      first: { name: "b" },
+      second: { name: null },
+      cars: [{ name: "b" }, { name: null }],
+    });
+    const Other = types.model({ title: types.string });
+    expect(() => {
+      store.first = Other.create({ title: "c" }) as any;
+    }).toThrow('at /first: Missing data for property "name"');
+  });
+  test("copies made inside a reaction must keep following the original", () => {
+    const Car = types.model({ name: types.string, tags: types.array(types.string) });
+    const store = types
+      .model({
+        index: types.number,
+        cars: types.array(Car),
+        draft: types.maybeNull(Car),
+        tags: types.array(types.string),
+      })
+      .create({
+        index: 0,
+        cars: [
+          { name: "a", tags: [] },
+          { name: "b", tags: [] },
+        ],
+        tags: [],
+      });
+    let runs = 0;
+    const dispose = autorun(() => {
+      runs++;
+      store.draft = store.cars[store.index];
+      store.tags = store.cars[store.index].tags;
+    });
+    runInAction(() => (store.index = 1));
+    runInAction(() => (store.cars[1].name = "c"));
+    runInAction(() => store.cars[1].tags.push("new"));
+    dispose();
+    expect(store.draft!.toJS!()).toStrictEqual({ name: "c", tags: ["new"] });
+    expect(store.tags).toStrictEqual(["new"]);
+    expect(runs).toBe(4);
+  });
+  test("a model can refer to itself with a getter", () => {
+    const Folder = types.model({
+      name: types.string,
+      get folders(): any {
+        return types.optional(types.array(Folder));
+      },
+    });
+    const data = { name: "a", folders: [{ name: "b", folders: undefined }] };
+    const store = Folder.create(data as any);
+    expect(store.toJS!()).toStrictEqual(data);
+    expect(Object.keys(store).sort()).toStrictEqual(["folders", "name"]);
+  });
   test("data from types.frozen must be written as plain data", () => {
     const Point = types.model({ x: types.number });
     const store = types

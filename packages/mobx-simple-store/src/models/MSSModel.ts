@@ -7,6 +7,7 @@ import { ApplyObservableParams } from "@utils-types/ApplyObservableParams";
 import { defineNode } from "@utils/defineNode";
 import { hiddenKey } from "@utils/hiddenKey";
 import { isGenerator } from "@utils/isGenerator";
+import { isNode } from "@utils/isNode";
 import { isNullOrUndefined } from "@utils/isNullOrUndefined";
 import { mssError } from "@utils/mssError";
 import { safeAssign } from "@utils/safeAssign";
@@ -39,18 +40,17 @@ export class MSSModel<
       // MobX hides getters and actions in the same way
       view.enumerable = false;
     }
-    this.hiddenKeys = Object.entries(initialObservables)
-      .filter(([, type]) => hasNode(unwrapOptional(type)))
-      .map(([name]) => hiddenKey(name));
+    this.hiddenKeys = Object.keys(initialObservables).map(hiddenKey);
     this.userActions = initialActions || ({} as Actions);
     this.currentActions = {
       toJS(args?: { includeViews?: boolean }) {
         const self = this as any;
         const data = {} as ParseJSON<MSSModel<Observables, any, any>>;
         for (const key of Object.keys(initialObservables as any)) {
-          data[key as keyof typeof data] = !isNullOrUndefined(self[key]?.toJS)
-            ? self[key].toJS(args)
-            : self[key];
+          const value = self[key];
+          data[key as keyof typeof data] = isNode(value)
+            ? value.toJS(args)
+            : value;
         }
         if (
           !isNullOrUndefined(currentViewsClosure) &&
@@ -72,7 +72,11 @@ export class MSSModel<
         const keys = Object.keys(observables);
         // Before any write, so that a model with missing data keeps its old values
         for (const key of keys) {
-          validateRequired(observables[key], key, data[key], currentPath);
+          validateRequired(observables[key], key, data, currentPath);
+        }
+        // Plain data goes last: it changes models that the other keys may be moving
+        if (keys.some((key) => getWriteOrder(data[key]) < 2)) {
+          keys.sort((a, b) => getWriteOrder(data[a]) - getWriteOrder(data[b]));
         }
         // Maybe change this to a more optimal way if there is problem with rendering
         for (const key of keys) {
@@ -116,7 +120,7 @@ export class MSSModel<
       this.currentObservables as Record<string, any>
     )) {
       const initialValue = initialData[name as keyof ParseJSON<this>];
-      validateRequired(instance, name, initialValue, currentPath);
+      validateRequired(instance, name, initialData, currentPath);
       const child = unwrapOptional(instance);
       MSSModel.applyObservable({
         observableData,
@@ -153,7 +157,9 @@ export class MSSModel<
     // MobX makes every observable enumerable, and only the public names should be
     // seen by JSON.stringify and by copies like `{ ...store }`
     for (const key of this.hiddenKeys) {
-      Object.defineProperty(store, key, { enumerable: false });
+      if (key in store) {
+        Object.defineProperty(store, key, { enumerable: false });
+      }
     }
     return store;
   }
@@ -209,6 +215,17 @@ function hasNode(type: any) {
   return MSSModel.isModel(type) || MSSArray.isArray(type);
 }
 
+// Models and lists of a store, then arrays, which may hold some, then everything else
+function getWriteOrder(value: any) {
+  if (typeof value !== "object") {
+    return 2;
+  }
+  if (isNode(value)) {
+    return 0;
+  }
+  return Array.isArray(value) ? 1 : 2;
+}
+
 function unwrapOptional(type: any) {
   while (MSSOptional.isOptional(type)) {
     type = type.child;
@@ -219,10 +236,14 @@ function unwrapOptional(type: any) {
 function validateRequired(
   type: any,
   name: string,
-  value: any,
+  data: any,
   currentPath?: string
 ) {
-  if (!MSSOptional.isOptional(type) && isNullOrUndefined(value)) {
+  if (!isNullOrUndefined(data[name]) || MSSOptional.isOptional(type)) {
+    return;
+  }
+  // A direct write accepts `null`, so a model that comes from a store can hold it
+  if (hasNode(type) || !isNode(data) || !(name in data)) {
     mssError({ message: `Missing data for property "${name}"`, currentPath });
   }
 }

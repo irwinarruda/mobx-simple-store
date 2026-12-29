@@ -158,6 +158,10 @@ describe("types.array of models", () => {
     const items = createItems();
     items.replace({});
     expectModels(items, []);
+    const store = types
+      .model({ names: types.array(types.string) })
+      .create({ names: {} as any });
+    expect(store.names).toStrictEqual([]);
   });
   test("setting an index must update the model that is already there", () => {
     const items = createItems();

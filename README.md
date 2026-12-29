@@ -143,16 +143,16 @@ car.toJS!(); // back to plain JSON. It is always there, the ! is only for TypeSc
 | `types.array(type)` | A list of values or models |
 | `types.maybeNull(type)` | The type, `null` or `undefined` |
 | `types.optional(type)` | The type or `undefined` |
-| `types.frozen<T>()` | Any value except `null`, with the TypeScript type you give it |
+| `types.frozen<T>()` | Any value except `null` or `undefined`, with the TypeScript type you give it |
 | `types.constant<T>()` | A value that MobX does not observe |
 | `types.compose(A, B, …)` | One model with everything from the others |
 
-Creating a model without required data throws, with the path to it: `[mobx-simple-store] Error at /cars[0]: Missing data for property "price"`. Writing incomplete JSON over a model throws the same way, and that model keeps its old values.
+Creating a model without required data throws, with the path to it: `[mobx-simple-store] Error at /cars[0]: Missing data for property "price"`. Writing incomplete JSON over a model throws the same way, and that model keeps its old values. If the missing data is in a nested model, what was written before it stays.
 
 What a write does depends on what you give it:
 
 - **Plain JSON** updates the model that is already there, so whoever holds it sees the new values. A list keeps being the same list, with new models inside.
-- **A model or list from a store** is copied. That is why swapping works: `[list[0], list[1]] = [list[1], list[0]]`.
+- **A model or list from a store** is copied into a new one. That is why swapping works: `[list[0], list[1]] = [list[1], list[0]]`.
 - **A reordered or filtered list** assigned back to itself keeps the same models.
 
 ### Views and actions
@@ -302,7 +302,7 @@ Each line to the right is ten times faster than the one before. The thin line on
 
 You can avoid much of this in MST: clear the list before you assign different rows, and sort in a view instead of reordering the stored list.
 
-**Where MST is ahead.** It does not build a row until something reads it, it matches rows by identifier on a refresh and only touches what changed, and it keeps the JSON it exported and reuses every part that is still valid. MSS does all of that work again each time.
+**Where MST is ahead.** It does not build the MobX object of a row until something reads it, it matches rows by identifier on a refresh and only touches what changed, and it keeps the JSON it exported and reuses every part that is still valid. MSS does all of that work again each time.
 
 <details>
 <summary><strong>Every time, with its 95% range</strong></summary>
@@ -373,7 +373,7 @@ You can avoid much of this in MST: clear the list before you assign different ro
 
 <!-- /benchmark:memory -->
 
-MST starts lighter because rows it has not built yet stay as plain JSON. Once something reads them, each one gets its own tree node next to the MobX object, and MST ends up heavier.
+MST starts lighter because it only creates its own tree nodes at first. Once something reads a row, MST also builds its MobX object, with the views and actions, and keeps both, so it ends up heavier.
 
 ### Every property type
 
@@ -419,7 +419,7 @@ MSS is ahead or level for every type except `frozen`, where MST is about 2 times
 
 <!-- /benchmark:size -->
 
-Both need MobX, which adds about 12 kB gzipped to either one.
+Both need MobX, which adds about 12 kB gzipped to MSS and 14 kB to MST, because MST uses more of it.
 
 ### TypeScript
 
@@ -436,13 +436,13 @@ The same 100 models written for each library, with one `.actions` block each. Ty
 
 ### How it is measured
 
-- **One process per measurement.** Each task of each library runs alone in a new Node process, at least 8 times (6 in development mode), in a random order, so one library never warms up the engine for the other and a slow moment of the machine does not fall on only one.
-- **Warm-up first, garbage collection outside the clock.** Each process throws away its first runs, then keeps the median of the rest.
+- **One process per measurement.** Each timed task of each library runs alone in a new Node process, at least 8 times (6 in development mode), in a random order, so one library never warms up the engine for the other and a slow moment of the machine does not fall on only one.
+- **Warm-up first, garbage collection outside the clock.** Each process throws away its first runs, then keeps the median of the rest. Tasks slower than 1.5 seconds keep a single run per process.
 - **Ranges, not only one number.** The 95% range comes from drawing the runs again at random, 10,000 times (a bootstrap). When it includes 1×, the table says there is no clear difference.
 - **Bundled like an app.** Production mode, with `process.env` replaced at build time. MST checks it on every write, which is slow in Node and does not happen in a browser.
-- **Idiomatic MST.** Rows have a `types.identifierNumber`, so MST can match them when a list is refreshed.
-- **Lazy creation counted.** MST builds a node when it is first read, so every task that adds rows also reads them once. Creating without reading has its own line.
-- **Memory is the heap still in use** after garbage collection, not the peak.
+- **Idiomatic MST.** Rows have a `types.identifierNumber`, so MST can match them when a list is refreshed. That index has a cost: without it, MST creates unread rows about three times faster and uses about 12% less memory, but a refresh takes seconds. No winner changes.
+- **Lazy creation counted.** MST builds the MobX object of a row when it is first read, so every task that adds rows also reads them once. Creating without reading has its own line.
+- **Memory is the heap still in use** after garbage collection, not the peak. It barely changes between runs, so each case runs twice, and the one with 100,000 rows once.
 - **Redraws are counted, not timed.** A row counts when it became a new object, or when what observes its price ran again. No browser is involved.
 
 What it does not cover: other engines (Safari, Hermes in React Native), rendering in a browser, and MST features that MSS does not have. I wrote one of the two libraries, so do not take my word for it. The code and the raw results are in [`packages/benchmark`](packages/benchmark). This runs everything and updates the tables and charts on this page, in about an hour:
@@ -469,7 +469,7 @@ pnpm bench
 **Cons**
 
 - **Lists are rebuilt.** Assigning new JSON to a list creates all of its models again, even the unchanged ones, so every row on the screen draws again. A single nested model is updated in place.
-- **No runtime validation.** Missing data throws, but a `price` that arrives as `"abc"` is stored as it is.
+- **No runtime validation.** Missing data throws, but a `price` that arrives as `"abc"` is stored as it is. So is a `null` you assign to `price` directly, and then `create` and other models refuse that JSON.
 - **A failed write is not undone.** Missing data is checked one model at a time, so when a nested model fails, what was written before it stays.
 - **Fewer types.** No map, enumeration, literal, general union, date, identifier or reference, and an array cannot hold another array directly.
 - **No default values.** `types.optional` means "can be `undefined`", not "has a default" as in MST.
@@ -477,7 +477,7 @@ pnpm bench
 - **Actions lose `this` when you pull them out.** `const { setPrice } = car` breaks; call `car.setPrice()`.
 - **State is not protected.** You can change it outside an action. MobX only warns in development, and only while something observes the value.
 - **`toJS` is not reactive.** It is an action, so `autorun(() => store.toJS())` runs only once. `JSON.stringify(store)` is reactive and exports the same data.
-- **`toJS` does not copy `types.frozen` values.** The export holds the same object as the store, so later edits show up in it.
+- **`types.frozen` values are shared, not copied.** What `toJS` exports, and a copy of a model, hold the same object as the store, so later edits show up in it.
 - **Small project.** One maintainer and a small community.
 
 ### mobx-state-tree
@@ -491,7 +491,7 @@ pnpm bench
 - **A real tree.** References by id, `getParent`, `getRoot`, lifecycle hooks and dependency injection.
 - **More types**: maps, enumerations, unions, literals, dates, defaults, refinements and custom types.
 - **Protected state.** Changing it outside an action throws.
-- **Mature.** About 7,000 stars and 260,000 to 340,000 downloads a week in December 2026, with full documentation.
+- **Mature.** About 7,000 stars and 190,000 to 340,000 downloads a week in December 2026, with full documentation.
 
 **Cons**
 

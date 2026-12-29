@@ -1,8 +1,8 @@
 import { DeepLevels, KindFields, WideKeys } from "./data.ts";
 import type { KindStore, OrderStore, RowStore } from "./types.ts";
 
-// MST only builds a node when it is read for the first time, so "ready to use" has to
-// include one read. The sums are returned so the engine cannot skip the reads.
+// MST only builds the MobX object of a row when it is read for the first time, so "ready
+// to use" has to include one read. The sums are returned so the engine cannot skip them.
 export function readRows(store: RowStore) {
   let sum = 0;
   for (const row of store.rows) {

@@ -39,7 +39,7 @@ function formatTime(ms: number) {
   if (ms >= 1000) {
     return `${(ms / 1000).toFixed(1)} s`;
   }
-  return `${ms >= 100 ? Math.round(ms) : ms.toPrecision(2)} ms`;
+  return `${ms >= 99.5 ? Math.round(ms) : ms.toPrecision(2)} ms`;
 }
 
 function formatBytes(bytes: number) {
