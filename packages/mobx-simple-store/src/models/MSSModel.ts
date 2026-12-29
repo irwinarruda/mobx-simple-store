@@ -13,6 +13,7 @@ import { mssError } from "@utils/mssError";
 import { safeAssign } from "@utils/safeAssign";
 import { MSSArray } from "./MSSArray";
 import { MSSConstant } from "./MSSConstant";
+import { MSSFrozen } from "./MSSFrozen";
 import { MSSOptional } from "./MSSOptional";
 
 export class MSSModel<
@@ -153,7 +154,11 @@ export class MSSModel<
       }
     }
 
-    const store = makeObservable(observableData, observableOptions);
+    const store = makeObservable(
+      observableData,
+      observableOptions,
+      MSSFrozen.options
+    );
     // MobX makes every observable enumerable, and only the public names should be
     // seen by JSON.stringify and by copies like `{ ...store }`
     for (const key of this.hiddenKeys) {
@@ -205,7 +210,9 @@ export class MSSModel<
       MSSConstant.setObservableOptions(observableOptions, name);
     } else {
       observableData[name] = initialValue;
-      observableOptions[name] = observable;
+      observableOptions[name] = MSSFrozen.isFrozen(instance)
+        ? MSSFrozen.annotation
+        : observable;
     }
   }
 }
