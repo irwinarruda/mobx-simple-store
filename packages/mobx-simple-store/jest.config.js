@@ -2,6 +2,9 @@
 export default {
   preset: "ts-jest",
   testEnvironment: "node",
+  collectCoverage: true,
+  collectCoverageFrom: ["src/**/*.ts"],
+  coverageReporters: ["json-summary", "lcov"],
   moduleNameMapper: {
     "^~/(.*)$": "<rootDir>$1",
     "^@models/(.*)$": "<rootDir>src/models/$1",

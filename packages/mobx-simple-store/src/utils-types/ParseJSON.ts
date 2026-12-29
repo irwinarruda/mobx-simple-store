@@ -1,10 +1,10 @@
-import { MSSArray } from "@models/MSSArray";
-import { MSSModel } from "@models/MSSModel";
-import { MSSOptional } from "@models/MSSOptional";
-import { IsAny } from "./IsAny";
-import { NotNullableKeys } from "./NotNullableKeys";
-import { NullableKeys } from "./NullableKeys";
-import { Optional } from "./Optional";
+import type { MSSArray } from "@models/MSSArray";
+import type { MSSModel } from "@models/MSSModel";
+import type { MSSOptional } from "@models/MSSOptional";
+import type { IsAny } from "./IsAny";
+import type { NotNullableKeys } from "./NotNullableKeys";
+import type { NullableKeys } from "./NullableKeys";
+import type { Optional } from "./Optional";
 
 // The JSON of a model
 export type ToJSON<Observables, Views, IncludeViews = false> = {

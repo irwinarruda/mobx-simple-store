@@ -1,5 +1,5 @@
-import { Merge } from "./Merge";
-import { ToJSON } from "./ParseJSON";
+import type { Merge } from "./Merge";
+import type { ToJSON } from "./ParseJSON";
 
 export type ParseActions<A, O, V> = Merge<
   {

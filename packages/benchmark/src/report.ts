@@ -100,7 +100,13 @@ function createTable(headers: string[], rows: string[][]) {
 
 function createTimeTable() {
   return createTable(
-    ["Time, lower is better", "MSS", "MST", "Faster (95% range)", "MobX by hand"],
+    [
+      "Time, lower is better",
+      "MSS",
+      "MST",
+      "Faster (95% range)",
+      "MobX by hand",
+    ],
     Scenarios.map(({ name, label }) => {
       const { mss, mst, mobx } = times.production[name];
       return [
@@ -123,7 +129,9 @@ function createDevelopmentTable() {
         mss,
         mst,
       }))
-      .sort((a, b) => Scenarios.indexOf(a.scenario) - Scenarios.indexOf(b.scenario))
+      .sort(
+        (a, b) => Scenarios.indexOf(a.scenario) - Scenarios.indexOf(b.scenario)
+      )
       .map(({ scenario, mss, mst }) => [
         scenario.label,
         formatTime(getMedian(mss)),
@@ -135,7 +143,14 @@ function createDevelopmentTable() {
 
 function createMemoryTable() {
   return createTable(
-    ["Heap in use, lower is better", "MSS", "MST", "Smaller", "MST, unread", "MobX by hand"],
+    [
+      "Heap in use, lower is better",
+      "MSS",
+      "MST",
+      "Smaller",
+      "MST, unread",
+      "MobX by hand",
+    ],
     MemoryCases.map(({ name, label }) => {
       const mss = getMemory(name, "mss", "read");
       const mst = getMemory(name, "mst", "read");
@@ -170,7 +185,13 @@ const KindLabels: Record<KindName, string> = {
 function createKindTable() {
   const PropertyCount = 10_000;
   return createTable(
-    ["Property type", "Create and read", "Write and read back", "Memory", "Bytes, MSS / MST"],
+    [
+      "Property type",
+      "Create and read",
+      "Write and read back",
+      "Memory",
+      "Bytes, MSS / MST",
+    ],
     KindNames.map((kind) => {
       const memoryName = KindMemoryCases.find(
         ({ name }) => name === `kind:${kind}`
@@ -180,7 +201,9 @@ function createKindTable() {
       return [
         KindLabels[kind],
         describe(compare(`create:${kind}`)),
-        kind === "constant" ? "not writable" : describe(compare(`write:${kind}`)),
+        kind === "constant"
+          ? "not writable"
+          : describe(compare(`write:${kind}`)),
         describeMemory(mss, mst),
         `${formatCount(Math.round(mss / PropertyCount))} / ${formatCount(Math.round(mst / PropertyCount))}`,
       ];
@@ -234,7 +257,8 @@ function createSummary() {
   const clear = results.filter(({ isClear }) => isClear);
   const mss = clear.filter(({ ratio }) => ratio > 1).length;
   const unclear = results.length - clear.length;
-  const rest = unclear > 0 ? ` The other ${unclear} show no clear difference.` : "";
+  const rest =
+    unclear > 0 ? ` The other ${unclear} show no clear difference.` : "";
   return `Of ${results.length} tasks, MSS is faster in **${mss}** and MST in **${clear.length - mss}**.${rest}`;
 }
 
@@ -282,7 +306,11 @@ const ratios: RatioRow[] = Scenarios.map(({ name, label, group }) => ({
 
 const charts: Record<string, (theme: Theme) => string> = {
   overview: (theme) =>
-    drawPanels("mobx-simple-store and mobx-state-tree at a glance", panels, theme),
+    drawPanels(
+      "mobx-simple-store and mobx-state-tree at a glance",
+      panels,
+      theme
+    ),
   speed: (theme) =>
     drawRatios("How many times faster each library is, by task", ratios, theme),
 };
@@ -316,6 +344,9 @@ for (const [name, content] of Object.entries(sections)) {
   if (!block.test(readme)) {
     throw new Error(`README.md has no place for benchmark:${name}`);
   }
-  readme = readme.replace(block, (_, start, end) => `${start}\n${content}\n\n${end}`);
+  readme = readme.replace(
+    block,
+    (_, start, end) => `${start}\n${content}\n\n${end}`
+  );
 }
 writeFileSync(Readme, readme);

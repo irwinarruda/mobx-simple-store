@@ -1,4 +1,4 @@
-import { autorun, runInAction, toJS as mobxToJS } from "mobx";
+import { autorun, toJS as mobxToJS, runInAction } from "mobx";
 
 import { types } from "../src";
 
@@ -8,7 +8,7 @@ const model = types
       .model({ baz: types.string })
       .views({
         get test() {
-          return this.baz + "!";
+          return `${this.baz}!`;
         },
       })
       .actions({ runTest() {} }),
@@ -17,7 +17,7 @@ const model = types
         .model({ baz: types.string })
         .views({
           get test() {
-            return this.baz + "!";
+            return `${this.baz}!`;
           },
         })
         .actions({ runTest() {} })
@@ -29,7 +29,7 @@ const model = types
         })
         .views({
           get test() {
-            return this.baz + "!";
+            return `${this.baz}!`;
           },
         })
         .actions({ runTest() {} })
@@ -43,7 +43,7 @@ const model = types
         })
         .views({
           get test() {
-            return this.baz + "!!";
+            return `${this.baz}!!`;
           },
         })
         .actions({ runTest() {} })
@@ -54,7 +54,7 @@ const model = types
           .model({ baz: types.string })
           .views({
             get test() {
-              return this.baz + "!";
+              return `${this.baz}!`;
             },
           })
           .actions({ runTest() {} })
@@ -66,7 +66,7 @@ const model = types
           .model({ baz: types.string })
           .views({
             get test() {
-              return this.baz + "!";
+              return `${this.baz}!`;
             },
           })
           .actions({ runTest() {} })

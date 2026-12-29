@@ -17,8 +17,8 @@ import {
   readWide,
 } from "./read.ts";
 import {
-  KindNames,
   type KindName,
+  KindNames,
   type Library,
   type OrderStore,
   type Row,

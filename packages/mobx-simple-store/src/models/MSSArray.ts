@@ -1,16 +1,15 @@
-import {
-  IArrayWillChange,
-  IArrayWillSplice,
-  intercept,
-  observable,
-} from "mobx";
-
 import { isNode } from "@utils/isNode";
 import { isNullOrUndefined } from "@utils/isNullOrUndefined";
 import { joinPaths } from "@utils/joinPaths";
 import { mssError } from "@utils/mssError";
-import { MSSOptional } from "./MSSOptional";
+import {
+  type IArrayWillChange,
+  type IArrayWillSplice,
+  intercept,
+  observable,
+} from "mobx";
 import { MSSModel } from "./MSSModel";
+import { MSSOptional } from "./MSSOptional";
 
 export class MSSArray<Child> {
   public child: Child;
@@ -24,7 +23,7 @@ export class MSSArray<Child> {
       MSSOptional.isOptionalWithArray(child) ||
       MSSOptional.isOptionalWithOptional(child)
     ) {
-      const type = !!child.includeNull ? "types.maybeNull" : "types.optional";
+      const type = child.includeNull ? "types.maybeNull" : "types.optional";
       mssError({
         message: `types.array cannot have a child ${type} that has a child ${type} or types.array`,
       });
@@ -52,7 +51,9 @@ export class MSSArray<Child> {
     return Object.defineProperty(observableArray, "toJS", {
       value(this: any[], args?: { includeViews?: boolean }) {
         return hasModelChild
-          ? this.map((item) => (isNullOrUndefined(item) ? item : item.toJS(args)))
+          ? this.map((item) =>
+              isNullOrUndefined(item) ? item : item.toJS(args)
+            )
           : this.slice();
       },
     });
@@ -104,13 +105,13 @@ export class MSSArray<Child> {
     startIndex = 0,
     removedModels = new Set<any>()
   ) {
-    let instance = ((this.child as any).child ?? this.child) as MSSModel<
+    const instance = ((this.child as any).child ?? this.child) as MSSModel<
       any,
       any,
       any
     >;
-    let observableValues = [];
-    for (let index in readables) {
+    const observableValues = [];
+    for (const index in readables) {
       const readable = readables[index];
       if (isNullOrUndefined(readable)) {
         observableValues.push(readable);

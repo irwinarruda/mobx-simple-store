@@ -36,7 +36,9 @@
   "scripts": {
     "build": "tsup src/index.ts --format esm,cjs --dts --external mobx",
     "dev": "tsup src/index.ts --format esm,cjs --watch --dts --external mobx",
+    "typecheck": "tsc --noEmit",
     "test": "jest",
+    "test:mobx-6": "jest --config jest.mobx-6.config.js",
     "test:watch": "jest --watchAll"
   },
   "keywords": [
@@ -56,6 +58,7 @@
     "@types/node": "^26.6.12",
     "jest": "^30.5.2",
     "mobx": "^7.1.9",
+    "mobx-6": "npm:mobx@6.0.1",
     "ts-jest": "^29.4.16",
     "tsup": "^9.0.0",
     "typescript": "^6.0.3"

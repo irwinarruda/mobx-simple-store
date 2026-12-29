@@ -7,13 +7,7 @@ import {
   createRows,
   createWide,
 } from "./data.ts";
-import {
-  readDeep,
-  readKind,
-  readOrders,
-  readRows,
-  readWide,
-} from "./read.ts";
+import { readDeep, readKind, readOrders, readRows, readWide } from "./read.ts";
 import { KindNames, type Library } from "./types.ts";
 
 export type MemoryCase = {

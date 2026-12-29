@@ -36,12 +36,24 @@ function drawText(
   return `<text x="${x}" y="${y}" fill="${color}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}">${text}</text>`;
 }
 
-function drawLine(x1: number, y1: number, x2: number, y2: number, color: string) {
+function drawLine(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  color: string
+) {
   return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}"/>`;
 }
 
 // Square where it starts, round where the value is
-function drawBar(from: number, to: number, y: number, height: number, color: string) {
+function drawBar(
+  from: number,
+  to: number,
+  y: number,
+  height: number,
+  color: string
+) {
   const direction = Math.sign(to - from) || 1;
   const radius = Math.min(4, Math.abs(to - from));
   const end = to - radius * direction;
@@ -175,11 +187,19 @@ export function drawRatios(title: string, rows: RatioRow[], theme: Theme) {
   );
   for (const tick of ticks) {
     content.push(
-      drawLine(scale(tick), top - 6, scale(tick), y, tick === 1 ? theme.muted : theme.line),
+      drawLine(
+        scale(tick),
+        top - 6,
+        scale(tick),
+        y,
+        tick === 1 ? theme.muted : theme.line
+      ),
       drawText(
         scale(tick),
         top - 14,
-        tick === 1 ? "same speed" : `${tick < 1 ? Math.round(1 / tick) : tick}×`,
+        tick === 1
+          ? "same speed"
+          : `${tick < 1 ? Math.round(1 / tick) : tick}×`,
         theme.muted,
         { size: 12, anchor: "middle" }
       )
