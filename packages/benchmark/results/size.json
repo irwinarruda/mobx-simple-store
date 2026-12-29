@@ -1,0 +1,38 @@
+{
+  "mobx-simple-store": {
+    "typical": {
+      "minified": 6507,
+      "gzip": 2107,
+      "brotli": 1908
+    },
+    "all": {
+      "minified": 6735,
+      "gzip": 2207,
+      "brotli": 2010
+    }
+  },
+  "mobx-state-tree": {
+    "typical": {
+      "minified": 68258,
+      "gzip": 19781,
+      "brotli": 17750
+    },
+    "all": {
+      "minified": 79762,
+      "gzip": 23230,
+      "brotli": 20780
+    }
+  },
+  "mobx": {
+    "typical": {
+      "minified": 43353,
+      "gzip": 12332,
+      "brotli": 11209
+    },
+    "all": {
+      "minified": 55119,
+      "gzip": 16037,
+      "brotli": 14548
+    }
+  }
+}

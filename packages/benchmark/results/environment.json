@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-29",
+  "node": "v24.24.0",
+  "v8": "13.6.233.17-node.66",
+  "cpu": "Neoverse-N1",
+  "cores": 2,
+  "platform": "linux arm64",
+  "rounds": 8,
+  "versions": {
+    "mobx-simple-store": "1.7.0",
+    "mobx-state-tree": "9.0.5",
+    "mobx": "7.1.9",
+    "typescript": "6.0.3"
+  }
+}
