@@ -1,3 +1,6 @@
+import { autorun, runInAction } from "mobx";
+import { inspect } from "util";
+
 import { types } from "../src";
 
 const model = types
@@ -86,5 +89,126 @@ describe("types.array", () => {
     expect(store.aon).toBe(undefined);
     store.setAon();
     expect(store.aon).toStrictEqual(["a", "b"]);
+  });
+});
+
+describe("types.array of models", () => {
+  const Item = types
+    .model({ n: types.number })
+    .views({
+      get double() {
+        return this.n * 2;
+      },
+    })
+    .actions({
+      increment() {
+        this.n++;
+      },
+    });
+  const Store = types.model({
+    items: types.array(Item),
+    optionalItems: types.array(types.maybeNull(Item)),
+  });
+
+  function createStore() {
+    return Store.create({
+      items: [{ n: 3 }, { n: 1 }, { n: 2 }],
+      optionalItems: [{ n: 1 }, undefined],
+    });
+  }
+
+  // The array type hides the MobX-only methods (clear, replace, spliceWithArray)
+  function createItems() {
+    return createStore().items as any;
+  }
+
+  function expectModels(items: any, numbers: number[]) {
+    expect(items.toJS()).toStrictEqual(numbers.map((n) => ({ n })));
+    for (const item of items) {
+      expect(item.double).toBe(item.n * 2);
+    }
+  }
+
+  test("only the MobX proxy must wrap the array", () => {
+    const layers = inspect(createItems(), { showProxy: true });
+    expect(layers).toMatch(/^Proxy \[/);
+    expect(layers).not.toMatch(/^Proxy \[\s*Proxy \[/);
+  });
+  test("every way of adding data must create models", () => {
+    const items = createItems();
+    items.push({ n: 4 }, { n: 5 });
+    items.unshift({ n: 0 });
+    items.splice(1, 1, { n: 30 });
+    items.spliceWithArray(2, 1, [{ n: 10 }]);
+    items[items.length] = { n: 6 };
+    expectModels(items, [0, 30, 10, 2, 4, 5, 6]);
+    items.replace([{ n: 7 }]);
+    expectModels(items, [7]);
+  });
+  test("every way of removing data must work", () => {
+    const items = createItems();
+    items.splice(2);
+    expectModels(items, [3, 1]);
+    items.length = 1;
+    expectModels(items, [3]);
+    items.clear();
+    expectModels(items, []);
+  });
+  test("an empty object must be read as an empty list", () => {
+    const items = createItems();
+    items.replace({});
+    expectModels(items, []);
+  });
+  test("setting an index must update the model that is already there", () => {
+    const items = createItems();
+    const first = items[0];
+    items[0] = { n: 9 };
+    expect(items[0]).toBe(first);
+    expectModels(items, [9, 1, 2]);
+  });
+  test("setting an index must work with empty values", () => {
+    const { optionalItems } = createStore();
+    optionalItems[0] = undefined;
+    optionalItems[1] = { n: 5 } as any;
+    expect(optionalItems[0]).toBe(undefined);
+    expect(optionalItems[1]!.double).toBe(10);
+  });
+  test("moving models must keep the same models", () => {
+    const store = createStore();
+    const [three, one, two] = store.items;
+    store.items.sort((a, b) => a.n - b.n);
+    expect([...store.items]).toEqual([one, two, three]);
+    expect(store.items[0]).toBe(one);
+    store.items = store.items.filter((item) => item.n > 1) as any;
+    expect(store.items[0]).toBe(two);
+    expect(store.items[1]).toBe(three);
+  });
+  test("adding a model that lives elsewhere must create a copy", () => {
+    const store = createStore();
+    const other = createStore();
+    store.items.push(other.items[0], store.items[0]);
+    expect(store.items[3]).not.toBe(other.items[0]);
+    expect(store.items[4]).not.toBe(store.items[0]);
+    expectModels(store.items, [3, 1, 2, 3, 3]);
+  });
+  test("an invalid item must point to its index and change nothing", () => {
+    const items = createItems();
+    expect(() => items.push({ n: 4 }, {})).toThrow(
+      'at /items[4]: Missing data for property "n"'
+    );
+    expectModels(items, [3, 1, 2]);
+  });
+  test("changes must be reactive", () => {
+    const { items } = createStore();
+    const seen: number[] = [];
+    const dispose = autorun(() => {
+      seen.push(items.reduce((sum, item) => sum + item.double, 0));
+    });
+    runInAction(() => items.push({ n: 4 }));
+    items[0].increment();
+    runInAction(() => (items[0] = { n: 0 } as any));
+    runInAction(() => (items.length = 1));
+    dispose();
+    expect(seen).toStrictEqual([12, 20, 22, 14, 0]);
   });
 });

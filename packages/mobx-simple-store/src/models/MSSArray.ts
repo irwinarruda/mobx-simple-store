@@ -1,4 +1,9 @@
-import { observable } from "mobx";
+import {
+  IArrayWillChange,
+  IArrayWillSplice,
+  intercept,
+  observable,
+} from "mobx";
 
 import { SetObservableParams } from "@utils-types/SetObservableParams";
 import { hiddenKey } from "@utils/hiddenKey";
@@ -30,87 +35,70 @@ export class MSSArray<Child> {
     }
   }
 
-  create(initialData: Child[], currentPath = "") {
-    if (
+  create(initialData: Child[], currentPath = ""): any[] {
+    const hasModelChild =
       MSSModel.isModel(this.child) ||
-      MSSOptional.isOptionalWithModel(this.child)
-    ) {
-      return this.createProxiedModelArray(initialData, currentPath);
+      MSSOptional.isOptionalWithModel(this.child);
+    const observableArray = observable.array<any>(
+      hasModelChild
+        ? this.parseReadablesToModels(initialData, currentPath)
+        : initialData,
+      { deep: false }
+    );
+    if (hasModelChild) {
+      intercept(observableArray, (change) =>
+        this.parseChange(change, currentPath)
+      );
     }
-    return Object.defineProperty(
-      observable.array(initialData, { deep: false }),
-      "toJS",
-      {
-        value() {
-          const arr = [];
-          for (let item of this) arr.push(item);
-          return arr;
-        },
-      }
-    );
+    return Object.defineProperty(observableArray, "toJS", {
+      value(this: any[], args?: { includeViews?: boolean }) {
+        return hasModelChild
+          ? this.map((item) => item?.toJS(args))
+          : this.slice();
+      },
+    });
   }
 
-  public createProxiedModelArray(initialData: any[], currentPath: string) {
-    return new Proxy<any[]>(
-      observable.array(this.parseReadablesToModels(initialData, currentPath), {
-        deep: false,
-      }),
-      {
-        get: (target: any, prop) => {
-          if (prop === "toJS") {
-            return (args: any) => {
-              const arr = [];
-              for (let item of target)
-                arr.push(
-                  !isNullOrUndefined(item?.toJS) ? item.toJS(args) : item
-                );
-              return arr;
-            };
-          }
-          if (prop === "replace") {
-            return (value: any[]) =>
-              target.replace(this.parseReadablesToModels(value, currentPath));
-          }
-          if (prop === "unshift") {
-            return (...value: any) =>
-              target.unshift(
-                ...this.parseReadablesToModels(value, currentPath)
-              );
-          }
-          if (prop === "push") {
-            return (...value: any) =>
-              target.push(...this.parseReadablesToModels(value, currentPath));
-          }
-          if (prop === "splice") {
-            return (
-              start: number,
-              deleteCount?: number | undefined,
-              ...value: any
-            ) =>
-              target.splice(
-                start,
-                deleteCount,
-                ...this.parseReadablesToModels(value, currentPath)
-              );
-          }
-          return target[prop];
-        },
-        set: (target: any, prop, value) => {
-          if (!isNullOrUndefined(target[prop])) {
-            target[prop]._hydrate(value);
-          } else {
-            target[prop] = (this.child as MSSModel<any, any, any>).create(
-              value,
-              currentPath
-            );
-          }
-          return value;
-        },
-      }
-    );
+  // MobX sends every write through here before applying it: `update` is
+  // `array[index] = value`, `splice` is everything else (push, replace, sort, length...).
+  private parseChange(
+    change: IArrayWillChange<any> | IArrayWillSplice<any>,
+    currentPath: string
+  ) {
+    const { object, index } = change;
+    if (change.type === "splice") {
+      change.added = this.parseReadablesToModels(
+        change.added,
+        currentPath,
+        index,
+        new Set(object.slice(index, index + change.removedCount))
+      );
+      return change;
+    }
+    const currentModel = object[index];
+    if (
+      !isNullOrUndefined(currentModel) &&
+      !isNullOrUndefined(change.newValue)
+    ) {
+      currentModel._hydrate(change.newValue);
+      return null;
+    }
+    change.newValue = this.parseReadablesToModels(
+      [change.newValue],
+      currentPath,
+      index
+    )[0];
+    return change;
   }
 
-  public parseReadablesToModels(readables: any[], currentPath: string) {
+  // Models in `removedModels` are only being moved (sort, filter...), so they are kept.
+  // Anything else is treated as data and becomes a new model.
+  public parseReadablesToModels(
+    readables: any[],
+    currentPath: string,
+    startIndex = 0,
+    removedModels = new Set<any>()
+  ) {
     let instance = ((this.child as any).child ?? this.child) as MSSModel<
       any,
       any,
@@ -118,11 +106,17 @@ export class MSSArray<Child> {
     >;
     let observableValues = [];
     for (let index in readables) {
-      if (isNullOrUndefined(readables[index])) {
+      const readable = readables[index];
+      if (isNullOrUndefined(readable)) {
         observableValues.push(undefined);
+      } else if (removedModels.delete(readable)) {
+        observableValues.push(readable);
       } else {
         observableValues.push(
-          instance.create(readables[index], joinPaths(currentPath, index))
+          instance.create(
+            readable,
+            joinPaths(currentPath, startIndex + Number(index))
+          )
         );
       }
     }
