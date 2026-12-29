@@ -1,7 +1,8 @@
 import { action, computed, flow, makeObservable, observable } from "mobx";
 
 import { ParseJSON } from "@utils-types/ParseJSON";
-import { ParseModel } from "@utils-types/ParseModel";
+import { Merge } from "@utils-types/Merge";
+import { ParseModel, ToModel } from "@utils-types/ParseModel";
 import { ApplyObservableParams } from "@utils-types/ApplyObservableParams";
 import { SetObservableParams } from "@utils-types/SetObservableParams";
 import { hiddenKey } from "@utils/hiddenKey";
@@ -22,6 +23,7 @@ export class MSSModel<
   private currentObservables: Observables;
   private currentViews: Views;
   private currentActions: Actions;
+  private userActions: Actions;
 
   constructor(
     initialObservables: Observables,
@@ -31,8 +33,8 @@ export class MSSModel<
     this.currentObservables = initialObservables;
     this.currentViews = initialViews || ({} as Views);
     const currentViewsClosure = this.currentViews;
+    this.userActions = initialActions || ({} as Actions);
     this.currentActions = {
-      ...initialActions,
       toJS(args?: { includeViews?: boolean }) {
         const self = this as any;
         const data = {} as ParseJSON<MSSModel<Observables, any, any>>;
@@ -60,17 +62,31 @@ export class MSSModel<
           self[key] = data[key];
         }
       },
+      ...this.userActions,
     } as unknown as Actions;
   }
 
-  public actions<T>(actionsList: T & ThisType<ParseModel<this>>) {
-    this.currentActions = { ...this.currentActions, ...actionsList };
-    return this as unknown as MSSModel<Observables, Views, Actions & T>;
+  // `actions` and `views` return a new model, so models that start from the same base
+  // do not change each other. T is also part of `this`, so functions of the same block
+  // can use each other.
+  public actions<T extends object>(
+    actionsList: T & ThisType<ToModel<Observables, Views, Merge<Actions, T>>>
+  ) {
+    return new MSSModel<Observables, Views, Merge<Actions, T>>(
+      this.currentObservables,
+      this.currentViews,
+      { ...this.userActions, ...actionsList } as any
+    );
   }
 
-  public views<T>(viewsList: T & ThisType<ParseModel<this>>) {
-    this.currentViews = safeAssign(this.currentViews, viewsList);
-    return this as unknown as MSSModel<Observables, Views & T, Actions>;
+  public views<T extends object>(
+    viewsList: T & ThisType<ToModel<Observables, Merge<Views, T>, Actions>>
+  ) {
+    return new MSSModel<Observables, Merge<Views, T>, Actions>(
+      this.currentObservables,
+      safeAssign({}, this.currentViews, viewsList) as any,
+      this.userActions
+    );
   }
 
   public create(
@@ -83,11 +99,15 @@ export class MSSModel<
       this.currentObservables as Record<string, any>
     )) {
       if (MSSOptional.isOptional(instance)) {
+        let child = instance.child;
+        while (MSSOptional.isOptional(child)) {
+          child = child.child;
+        }
         MSSModel.applyObservable({
           observableData,
           observableOptions,
           name,
-          instance: instance.child,
+          instance: child,
           initialValue: initialData[name as keyof ParseJSON<this>],
           currentPath,
           isNullable: true,
@@ -133,7 +153,7 @@ export class MSSModel<
   public getProperties() {
     return {
       observables: this.currentObservables,
-      actions: this.currentActions,
+      actions: this.userActions,
       views: this.currentViews,
     };
   }

@@ -1,0 +1,257 @@
+import { ParseJSON, ParseModel, toGenerator, types } from "../src";
+
+// ts-jest also checks the types here: a wrong type or an unused `@ts-expect-error` fails the test
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B
+  ? 1
+  : 2
+  ? true
+  : false;
+
+function expectType<T extends true>() {}
+
+describe("actions and views", () => {
+  test("functions of the same block can use each other in any order", async () => {
+    const store = types
+      .model({ n: types.number })
+      .views({
+        get quadruple() {
+          return this.double * 2;
+        },
+        get double() {
+          return this.n * 2;
+        },
+      })
+      .actions({
+        first() {
+          return this.last(1) + this.quadruple;
+        },
+        *load(amount: number) {
+          this.last(amount);
+          return yield* toGenerator(Promise.resolve(this.n));
+        },
+        async loadTwice() {
+          return (await this.load(1)) + (await this.load(1));
+        },
+        last(amount: number) {
+          this.n += amount;
+          return this.n;
+        },
+      })
+      .create({ n: 1 });
+    expect(store.first()).toBe(10);
+    expect(await store.loadTwice()).toBe(7);
+    expectType<Equal<ReturnType<typeof store.first>, number>>();
+    expectType<Equal<typeof store.load, (amount: number) => Promise<number>>>();
+    types.model({ n: types.number }).actions({
+      wrong() {
+        // @ts-expect-error
+        this.missing;
+        // @ts-expect-error
+        this.right("1");
+      },
+      right(amount: number) {
+        this.n = amount;
+      },
+    });
+  });
+  test("models created from the same base must not change each other", () => {
+    const Base = types.model({ n: types.number });
+    const A = Base.actions({
+      save(value: number) {
+        this.n = value;
+      },
+    });
+    const B = Base.views({
+      get double() {
+        return this.n * 2;
+      },
+    }).actions({
+      save(first: number, second: number) {
+        this.n = first + second;
+      },
+    });
+    const a = A.create({ n: 0 });
+    const b = B.create({ n: 0 });
+    a.save(1);
+    b.save(1, 2);
+    expect(a.n).toBe(1);
+    expect(b.n).toBe(3);
+    expect(a).not.toHaveProperty("double");
+    expect(Base.create({ n: 0 })).not.toHaveProperty("save");
+  });
+  test("a repeated function must have the type of the last one", () => {
+    const Named = types.model({ n: types.number }).actions({
+      set(value: string) {
+        this.n = Number(value);
+      },
+    });
+    const Numbered = types.model({ m: types.number }).actions({
+      set(value: number) {
+        this.m = value;
+      },
+    });
+    const store = types.compose(Named, Numbered).create({ n: 0, m: 0 });
+    store.set(1);
+    // @ts-expect-error
+    store.set("1");
+    expectType<Equal<typeof store.set, (value: number) => void>>();
+  });
+  test("toJS must include the views of every block", () => {
+    const store = types
+      .model({ n: types.number })
+      .views({
+        get double() {
+          return this.n * 2;
+        },
+      })
+      .actions({ any() {} })
+      .views({
+        get triple() {
+          return this.n * 3;
+        },
+      })
+      .create({ n: 1 });
+    const json = store.toJS!({ includeViews: true });
+    expect(json).toStrictEqual({ n: 1, double: 2, triple: 3 });
+    expectType<Equal<typeof json.triple, number>>();
+  });
+  test("compose must update the fields of every model", () => {
+    const Named = types.model({ name: types.string }).actions({
+      _hydrate(data: any) {
+        this.name = data.name;
+      },
+    });
+    const Parent = types.model({
+      child: types.compose(types.model({ n: types.number }), Named),
+    });
+    const store = Parent.create({ child: { n: 1, name: "a" } });
+    (store as any).child = { n: 2, name: "b" };
+    expect(store.toJS!()).toStrictEqual({ child: { n: 2, name: "b" } });
+  });
+  test("returned values must have the type of the runtime value", async () => {
+    const store = types
+      .model({ n: types.number })
+      .actions({
+        parse(json: string) {
+          return JSON.parse(json);
+        },
+        *load() {
+          return Promise.resolve("a");
+        },
+        generic<T>(value: T) {
+          return value;
+        },
+      })
+      .create({ n: 1 });
+    expect(store.parse('{"a":1}').a).toBe(1);
+    expect(await store.load().then((value) => value.length)).toBe(1);
+    expectType<Equal<typeof store.load, () => Promise<string>>>();
+    expect(store.generic("a").length).toBe(1);
+  });
+  test("a generic function must be able to create a list", () => {
+    function createList<T extends { id: number }>() {
+      return types.model({ items: types.array(types.frozen<T>()) }).actions({
+        add(item: T) {
+          this.items.push(item);
+          return this.items.find((other) => other.id === item.id);
+        },
+      });
+    }
+    const store = createList<{ id: number; name: string }>().create({
+      items: [],
+    });
+    expect(store.add({ id: 1, name: "a" })!.name).toBe("a");
+  });
+  test("compose must ignore a custom toJS in the types too", () => {
+    const Custom = types.model({ n: types.number }).actions({
+      toJS() {
+        return "custom";
+      },
+      load<T>(value: T) {
+        return value;
+      },
+    });
+    const store = types
+      .compose(types.model({ m: types.number }), Custom)
+      .create({ n: 1, m: 2 });
+    const json = store.toJS!();
+    expect(json).toStrictEqual({ n: 1, m: 2 });
+    expectType<Equal<typeof json.n, number>>();
+    expect(store.load("a").length).toBe(1);
+    // @ts-expect-error
+    expect(json.toUpperCase).toBe(undefined);
+  });
+  test("a model inside types.optional and types.maybeNull must work", () => {
+    const Child = types.model({ n: types.number }).actions({
+      set(n: number) {
+        this.n = n;
+      },
+    });
+    const store = types
+      .model({ child: types.maybeNull(types.optional(types.optional(Child))) })
+      .create({ child: { n: 1 } });
+    store.child!.set(2);
+    expect(store.child!.n).toBe(2);
+  });
+  test("compose must work with any number of models", () => {
+    const One = types.model({ n1: types.number });
+    const Two = types.model({ n2: types.maybeNull(types.string) });
+    const store = types
+      .compose(One, Two, One, One, One, One, types.model({ n7: types.boolean }))
+      .create({ n1: 1, n7: true });
+    expect(store.toJS!()).toStrictEqual({ n1: 1, n2: undefined, n7: true });
+  });
+});
+
+describe("types.array arguments", () => {
+  const Item = types.model({ id: types.number }).actions({ select() {} });
+  const Store = types.model({
+    unions: types.array(types.stringOrNumber),
+    literals: types.array(types.frozen<"a" | "b">()),
+    nullables: types.array(types.maybeNull(types.string)),
+    nullableList: types.maybeNull(types.array(types.maybeNull(types.string))),
+    optionalList: types.optional(types.array(types.optional(types.number))),
+    items: types.array(Item),
+    nullableItems: types.maybeNull(types.array(types.maybeNull(Item))),
+  });
+
+  test("push must accept every value of the child type", () => {
+    const store = Store.create({
+      unions: ["a", 1],
+      literals: ["a"],
+      nullables: [null],
+      nullableList: [],
+      optionalList: [],
+      items: [],
+      nullableItems: [],
+    });
+    store.unions.push("b", 2);
+    store.literals.push("b");
+    store.nullables.push("a", null, undefined);
+    store.nullableList!.push("a", null);
+    store.optionalList!.push(1, undefined);
+    store.items.push({ id: 1 });
+    store.items.push(store.items[0]);
+    store.nullableItems!.push({ id: 1 }, null);
+    // @ts-expect-error
+    store.literals.push("c");
+    // @ts-expect-error
+    store.optionalList!.push(null);
+    expect(store.unions).toStrictEqual(["a", 1, "b", 2]);
+    expect(store.items).toHaveLength(2);
+    expectType<Equal<(typeof store.unions)[number], string | number>>();
+    expectType<Equal<(typeof store.nullables)[number], string | null | undefined>>();
+  });
+  test("ParseJSON and ParseModel must agree with the store", () => {
+    const json: ParseJSON<typeof Store> = {
+      unions: [1, "a"],
+      literals: [],
+      nullables: [],
+      items: [{ id: 1 }],
+    };
+    const store: ParseModel<typeof Store> = Store.create(json);
+    store.items[0].select();
+    expectType<Equal<(typeof json.items)[number]["id"], number>>();
+    expect(store.items[0].id).toBe(1);
+  });
+});

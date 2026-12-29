@@ -15,11 +15,11 @@ jobs:
         uses: actions/setup-node@v3
         with:
           registry-url: https://registry.npmjs.org
-          node-version: 21.5.0
+          node-version: 24
       - name: Setup pnpm
         uses: pnpm/action-setup@v2
         with:
-          version: 8
+          version: 9.0.6
           run_install: false
       - name: Install packages
         run: pnpm install

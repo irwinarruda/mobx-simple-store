@@ -13,6 +13,33 @@ It was clear that those were **MST** problems and not Mobx specific. Because of 
 - **MSS** does not have snapshots or use of any reactions built into the library as **MST** does.
 - **MSS** nodes don't know about parent nodes as **MST** does.
 
+## Actions and views
+
+Functions and views can use each other through `this`, in any order, even inside the same block. `.actions()` and `.views()` return a new model, so always use the returned one.
+
+```ts
+const Counter = types.model({ count: types.number });
+
+const DoubleCounter = Counter.views({
+  get double() {
+    return this.count * 2;
+  },
+}).actions({
+  incrementTwice() {
+    this.increment(2);
+  },
+  increment(amount: number) {
+    this.count += amount;
+  },
+});
+// Counter still has no actions or views
+```
+
+TypeScript needs some help in two cases:
+
+- A function that sometimes returns `this`, or returns a copy like `{ ...this }`, needs an explicit return type.
+- If a callback argument inside a getter is an implicit `any`, move the getter to its own `.views` block or give it a return type.
+
 ## Examples
 
 ### Basic implementation

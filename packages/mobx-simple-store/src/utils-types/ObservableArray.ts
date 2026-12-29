@@ -1,27 +1,13 @@
-import { HandleViews } from "./HandleViews";
-import { Optional } from "./Optional";
-import { ToJSON } from "./ParseJSON";
-
-type HandleModel<M, P, IsNull = false> = M extends undefined
-  ? P
-  : IsNull extends true
-    ? Optional<ToJSON<M>>
-    : ToJSON<M>;
-
-export interface ObservableArray<
-  T,
-  O = undefined,
-  V = undefined,
-  IsNull = false,
-> extends Omit<Array<T>, "replace" | "push" | "unshift" | "splice"> {
-  toJS?: <I extends boolean>(args?: {
+export interface ObservableArray<T, JSON = T, JSONWithViews = JSON>
+  extends Omit<Array<T>, "replace" | "push" | "unshift" | "splice"> {
+  toJS?: <I extends boolean = false>(args?: {
     includeViews?: I;
-  }) => HandleModel<HandleViews<O, V, I>, T, IsNull>[];
-  push(...value: HandleModel<O, T, IsNull>[]): number;
-  unshift(...value: HandleModel<O, T, IsNull>[]): number;
+  }) => (I extends true ? JSONWithViews : JSON)[];
+  push(...value: JSON[]): number;
+  unshift(...value: JSON[]): number;
   splice(
     start: number,
     deleteCount?: number | undefined,
-    ...value: HandleModel<O, T, IsNull>[]
+    ...value: JSON[]
   ): T[];
 }
