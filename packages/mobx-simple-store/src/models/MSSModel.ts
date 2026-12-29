@@ -99,13 +99,15 @@ export class MSSModel<
       this.currentObservables as Record<string, any>
     )) {
       if (MSSOptional.isOptional(instance)) {
+        let child = instance.child;
+        while (MSSOptional.isOptional(child)) {
+          child = child.child;
+        }
         MSSModel.applyObservable({
           observableData,
           observableOptions,
           name,
-          instance: MSSOptional.isOptional(instance.child)
-            ? instance.child.child
-            : instance.child,
+          instance: child,
           initialValue: initialData[name as keyof ParseJSON<this>],
           currentPath,
           isNullable: true,

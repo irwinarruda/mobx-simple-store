@@ -162,6 +162,25 @@ describe("actions and views", () => {
     });
     expect(store.add({ id: 1, name: "a" })!.name).toBe("a");
   });
+  test("compose must ignore a custom toJS in the types too", () => {
+    const Custom = types.model({ n: types.number }).actions({
+      toJS() {
+        return "custom";
+      },
+      load<T>(value: T) {
+        return value;
+      },
+    });
+    const store = types
+      .compose(types.model({ m: types.number }), Custom)
+      .create({ n: 1, m: 2 });
+    const json = store.toJS!();
+    expect(json).toStrictEqual({ n: 1, m: 2 });
+    expectType<Equal<typeof json.n, number>>();
+    expect(store.load("a").length).toBe(1);
+    // @ts-expect-error
+    expect(json.toUpperCase).toBe(undefined);
+  });
   test("a model inside types.optional and types.maybeNull must work", () => {
     const Child = types.model({ n: types.number }).actions({
       set(n: number) {
@@ -169,7 +188,7 @@ describe("actions and views", () => {
       },
     });
     const store = types
-      .model({ child: types.maybeNull(types.optional(Child)) })
+      .model({ child: types.maybeNull(types.optional(types.optional(Child))) })
       .create({ child: { n: 1 } });
     store.child!.set(2);
     expect(store.child!.n).toBe(2);

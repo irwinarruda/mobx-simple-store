@@ -4,13 +4,18 @@ import { safeAssign } from "@utils/safeAssign";
 
 type AnyModel = MSSModel<any, any, any>;
 
+// The composed model always uses the default toJS and _hydrate
+type ComposeActions<A, B> = {
+  [K in keyof Merge<A, B> as Exclude<K, "toJS" | "_hydrate">]: Merge<A, B>[K];
+};
+
 type Compose<Models> = Models extends [
   MSSModel<infer AO, infer AV, infer AA>,
   MSSModel<infer BO, infer BV, infer BA>,
   ...infer Rest
 ]
   ? Compose<
-      [MSSModel<Merge<AO, BO>, Merge<AV, BV>, Merge<AA, BA>>, ...Rest]
+      [MSSModel<Merge<AO, BO>, Merge<AV, BV>, ComposeActions<AA, BA>>, ...Rest]
     >
   : Models extends [infer Model]
     ? Model
