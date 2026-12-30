@@ -229,6 +229,22 @@ describe("actions and views", () => {
     expectType<Equal<typeof store.load, () => Promise<string>>>();
     expect(store.generic("a").length).toBe(1);
   });
+  test("toGenerator must take anything with a `then`", async () => {
+    const query: PromiseLike<number> = {
+      // biome-ignore lint/suspicious/noThenProperty: a query builder is an object like this
+      then: (resolve) => Promise.resolve(3).then(resolve),
+    };
+    const store = types
+      .model({ n: types.number })
+      .actions({
+        *load() {
+          this.n = yield* toGenerator(query);
+          return this.n;
+        },
+      })
+      .create({ n: 1 });
+    expect(await store.load()).toBe(3);
+  });
   test("a generic function must be able to create a list", () => {
     function createList<T extends { id: number }>() {
       return types.model({ items: types.array(types.frozen<T>()) }).actions({
@@ -354,6 +370,18 @@ describe("types.array arguments", () => {
     expectType<
       Equal<(typeof store.nullables)[number], string | null | undefined>
     >();
+  });
+  test("the methods that MobX adds to a list must have types", () => {
+    const store = types
+      .model({ items: types.array(Item) })
+      .create({ items: [{ id: 1 }, { id: 2 }] });
+    expect(store.items.remove!(store.items[0])).toBe(true);
+    store.items.replace!([{ id: 3 }, store.items[0]]);
+    expect(store.items.map((item) => item.id)).toStrictEqual([3, 2]);
+    // @ts-expect-error
+    store.items.replace!([{ id: "a" }]);
+    store.items.clear!();
+    expect(store.items).toHaveLength(0);
   });
   test("ParseJSON and ParseModel must agree with the store", () => {
     const json: ParseJSON<typeof Store> = {

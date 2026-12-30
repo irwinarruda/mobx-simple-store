@@ -157,6 +157,8 @@ What a write does depends on what you give it:
 - **A model or list from a store** is copied into a new one. That is why swapping works: `[list[0], list[1]] = [list[1], list[0]]`.
 - **A reordered or filtered list** assigned back to itself keeps the same models.
 
+A list also has three methods from MobX. They are always there, and need the same `!` in TypeScript as `toJS`: `garage.cars.clear!()`, `garage.cars.remove!(car)` and `garage.cars.replace!(json)`.
+
 ### Views and actions
 
 Views are getters that MobX caches while something observes them. A view can also be a function with arguments, which is reactive but not cached. Actions change the state. Functions can use each other through `this`, in any order, even inside the same block.
