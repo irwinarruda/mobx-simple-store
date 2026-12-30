@@ -203,7 +203,7 @@ const DoubleCounter = Counter.views({
 TypeScript needs some help in two cases:
 
 - A function that sometimes returns `this`, or returns a copy like `{ ...this }`, needs an explicit return type.
-- Assigning JSON to a model that has views or actions needs `cast(json)`, because the JSON has neither. TypeScript still checks the JSON against that model, and `cast(json as any)` turns the check off. `push` takes JSON as it is.
+- Assigning JSON to a model that has views or actions needs `cast(json)`, because the JSON has neither. TypeScript still checks the JSON against that model, and `cast<any>(json)` turns the check off. `push` takes JSON as it is.
 
 ### Async actions
 

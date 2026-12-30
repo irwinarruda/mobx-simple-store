@@ -383,6 +383,14 @@ describe("actions and views", () => {
     store.items = cast(store.items.filter((item) => item.id > 2));
     expect(store.item?.key).toBe("item-1");
     expect(store.items.map((item) => item.key)).toStrictEqual(["item-3"]);
+    store.items = cast(
+      store.items.map((item) => (item.id === 3 ? { id: 4, tags: [] } : item))
+    );
+    expect(store.items[0].key).toBe("item-4");
+    store.items = store.items.map((item) =>
+      item.id === 4 ? cast<any>({ id: 5, tags: [] }) : item
+    );
+    expect(store.items[0].key).toBe("item-5");
     store.items = cast(JSON.parse("[]"));
     store.item = cast(null);
     expect(store.toJS()).toStrictEqual({ item: null, items: [] });
@@ -395,12 +403,19 @@ describe("actions and views", () => {
       store.items = cast([{ tags: [] }]);
     }).toThrow("Missing data");
   });
-  test("cast must not take a model with a `push` for a list", () => {
-    const Router = types.model({ path: types.string }).actions({
-      push(path: string) {
-        this.path = path;
-      },
-    });
+  test("cast must not take a model with a `length` and a `push` for a list", () => {
+    const Router = types
+      .model({ path: types.string })
+      .views({
+        get length() {
+          return this.path.length;
+        },
+      })
+      .actions({
+        push(path: string) {
+          this.path = path;
+        },
+      });
     const store = types
       .model({ router: Router })
       .create({ router: { path: "/" } });

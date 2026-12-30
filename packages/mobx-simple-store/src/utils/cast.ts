@@ -7,10 +7,12 @@ export function cast<Store = any>(json: NotInferred<JSONOf<Store>, Store>) {
   return json as Store;
 }
 
-// A list takes what its `push` takes, and a model takes the JSON of its `toJS`. A custom
-// `toJS` does not tell what the model takes, so nothing is checked.
+// A list takes what its `push` takes, and a model takes the JSON of its `toJS`. `splice`
+// tells a list from a model with its own `length` and `push`. A custom `toJS` does not
+// tell what the model takes, so nothing is checked.
 type JSONOf<Store> = Store extends {
   length: number;
+  splice: any;
   push(...items: infer JSON): any;
 }
   ? JSON
