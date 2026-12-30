@@ -149,6 +149,7 @@ export class MSSModel<
         Object.defineProperty(observableData, key, {
           value,
           configurable: true,
+          enumerable: false,
           writable: true,
         });
         observableOptions[key] = false;

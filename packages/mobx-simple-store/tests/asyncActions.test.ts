@@ -275,6 +275,14 @@ describe("async actions", () => {
     expect(Object.keys(store)).toEqual(["page", "loading"]);
   });
 
+  test("one with the name of a stored value must stay out of copies", () => {
+    const store = types
+      .model({ page: types.number, load: types.number })
+      .actions({ *load() {} })
+      .create({ page: 1, load: 1 });
+    expect(Object.keys(store)).toEqual(["page"]);
+  });
+
   test("one store can get a mock without changing the others", async () => {
     const store = createLoader();
     jest.spyOn(store, "load").mockResolvedValue(9);
