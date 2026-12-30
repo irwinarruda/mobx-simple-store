@@ -459,7 +459,7 @@ pnpm bench
 **Pros**
 
 - **Fast with a lot of data.** Usually 2 to 5 times faster than MST, and much more when large lists are sorted, filtered or replaced.
-- **Tiny.** About 2.4 kB gzipped, against about 20 kB, and no dependencies besides MobX.
+- **Tiny.** About 2.7 kB gzipped, against about 20 kB, and no dependencies besides MobX.
 - **Less memory** for data that is on the screen.
 - **Less syntax.** Plain objects with `this`, no `self`, and generator methods instead of `flow`.
 - **Functions see each other** in the same block, in any order, with their types.
@@ -498,7 +498,7 @@ pnpm bench
 - **Slow with large lists.** Sorting or filtering 10,000 stored rows takes seconds.
 - **Slower to write.** Every change goes through the tree, its middleware and its patches, even if you use none of them.
 - **More memory** once the data is read.
-- **About eight times bigger** in the bundle.
+- **About seven times bigger** in the bundle.
 - **More to write.** Every block is a function that takes `self`, async actions need `flow`, and in TypeScript the functions of one block only see each other through `this` or local functions.
 - **Checks are off in production** unless you call them or set `ENABLE_TYPE_CHECK=true`, so what fails in development can pass there.
 - **A tree has rules.** An object can only live in one place, and touching one that was removed logs a warning.

@@ -1,3 +1,4 @@
+import { asyncAction } from "@utils/asyncAction";
 import { defineNode } from "@utils/defineNode";
 import { hiddenKey } from "@utils/hiddenKey";
 import { isGenerator } from "@utils/isGenerator";
@@ -9,7 +10,7 @@ import type { ApplyObservableParams } from "@utils-types/ApplyObservableParams";
 import type { Merge } from "@utils-types/Merge";
 import type { ParseJSON } from "@utils-types/ParseJSON";
 import type { ParseModel, ToModel } from "@utils-types/ParseModel";
-import { action, computed, flow, makeObservable, observable } from "mobx";
+import { action, computed, makeObservable, observable } from "mobx";
 import { MSSArray } from "./MSSArray";
 import { MSSConstant } from "./MSSConstant";
 import { MSSFrozen } from "./MSSFrozen";
@@ -93,10 +94,17 @@ export class MSSModel<
   public actions<T extends object>(
     actionsList: T & ThisType<ToModel<Observables, Views, Merge<Actions, T>>>
   ) {
+    // Generators are wrapped here, once, so that every store of the model shares them
+    const actions: any = { ...this.userActions, ...actionsList };
+    for (const name of Object.keys(actions)) {
+      if (isGenerator(actions[name])) {
+        actions[name] = asyncAction(name, actions[name]);
+      }
+    }
     return new MSSModel<Observables, Views, Merge<Actions, T>>(
       this.currentObservables,
       this.currentViews,
-      { ...this.userActions, ...actionsList } as any
+      actions
     );
   }
 
@@ -134,10 +142,18 @@ export class MSSModel<
     }
 
     for (const key of Object.keys(this.currentActions as Record<string, any>)) {
-      observableData[key] = this.currentActions[key as keyof Actions];
-      if (isGenerator(this.currentActions[key as keyof Actions])) {
-        observableOptions[key] = flow;
+      const value: any = this.currentActions[key as keyof Actions];
+      if (value?.isMobXFlow) {
+        // Already an action, so it only has to be hidden, as MobX does with the others.
+        // Tests can still replace it with a mock.
+        Object.defineProperty(observableData, key, {
+          value,
+          configurable: true,
+          writable: true,
+        });
+        observableOptions[key] = false;
       } else {
+        observableData[key] = value;
         observableOptions[key] = action;
       }
     }
