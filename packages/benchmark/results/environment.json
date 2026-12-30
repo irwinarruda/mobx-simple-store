@@ -6,7 +6,7 @@
   "cores": 2,
   "platform": "linux arm64",
   "versions": {
-    "mobx-simple-store": "1.7.0",
+    "mobx-simple-store": "2.0.0",
     "mobx-state-tree": "9.0.5",
     "mobx": "7.1.9",
     "typescript": "6.0.3"

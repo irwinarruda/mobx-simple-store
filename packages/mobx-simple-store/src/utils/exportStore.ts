@@ -1,4 +1,4 @@
-import { action } from "mobx";
+import { _getGlobalState, action } from "mobx";
 import { isNode } from "./isNode";
 
 type ExportArgs = { includeViews?: boolean };
@@ -18,37 +18,38 @@ export function createModelExport(properties: string[], views: string[]) {
   const modelExport: ModelExport = {
     properties,
     views,
-    toJS: action("toJS", function (this: any, args?: ExportArgs) {
+    toJS: exporter(function (args) {
       return readModel(this, modelExport, args);
     }),
   };
   return modelExport;
 }
 
-// The `toJS` of every list of models. A reaction sees the list, but not its models.
-export function modelsToJS(this: any[], args?: ExportArgs) {
-  const models = this.slice();
-  // A custom `toJS` can be a view, which a reaction does see, so no action goes around it.
-  // The first one tells, because all of them are of the same model.
-  const first = models.find(Boolean);
-  if (first && first.toJS === first[Export].toJS) {
-    return readModels(models, args);
-  }
-  return models.map((model) => (model ? model.toJS(args) : model));
-}
+// The `toJS` of every list of models
+export const modelsToJS = exporter(function (args) {
+  return this.slice().map((model: any) => model && readNode(model, args));
+});
 
 // The `toJS` of every other list
 export function valuesToJS(this: any[]) {
   return this.slice();
 }
 
-const readModels = action("toJS", (models: any[], args?: ExportArgs) =>
-  models.map((model) => (model ? readNode(model, args) : model))
-);
+// A component or a reaction must see every value that it exports, because a refresh writes
+// the values and leaves the models and the list as they were. An action would hide them.
+// Anywhere else one action goes around the whole export, which is faster.
+function exporter(read: (this: any, args?: ExportArgs) => any): typeof read {
+  const readInAction = action("toJS", read);
+  return function toJS(args) {
+    return _getGlobalState().trackingDerivation
+      ? read.call(this, args)
+      : readInAction.call(this, args);
+  };
+}
 
-// The functions below only run inside one of the actions above. The models inside a store
-// are read without calling their `toJS`, because starting an action for each one takes
-// about as long as reading it.
+// The functions below only run inside an `exporter`. The models inside a store are read
+// without calling their `toJS`, because starting an action for each one takes about as
+// long as reading it.
 function readNode(node: any, args?: ExportArgs) {
   const modelExport = node[Export];
   // A list, or a model with a custom `toJS`, is exported as anyone would do it
