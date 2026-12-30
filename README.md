@@ -179,10 +179,9 @@ const DoubleCounter = Counter.views({
 
 `.views()` and `.actions()` return a new model, so always use the returned one.
 
-TypeScript needs some help in three cases:
+TypeScript needs some help in two cases:
 
 - A function that sometimes returns `this`, or returns a copy like `{ ...this }`, needs an explicit return type.
-- If a callback argument inside a getter is an implicit `any`, move the getter to its own `.views` block or give it a return type.
 - Assigning JSON to a model that has views or actions needs `cast(json)`, because the JSON has neither. `push` takes JSON as it is.
 
 ### Async actions

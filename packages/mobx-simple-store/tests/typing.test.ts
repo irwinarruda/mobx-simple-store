@@ -75,6 +75,32 @@ describe("actions and views", () => {
     expectType<Equal<typeof car.title, string>>();
     expectType<Equal<typeof car.size, number>>();
   });
+  test("a getter must keep its types next to a function that uses `this`", () => {
+    const Row = types.model({ price: types.number });
+    const store = types
+      .model({ rows: types.array(Row) })
+      .views({
+        get expensive() {
+          return this.above(1).map((row) => row.price);
+        },
+        above(price: number) {
+          return this.rows.filter((row) => row.price > price);
+        },
+        get total() {
+          return this.expensive.reduce((sum, price) => sum + price, 0);
+        },
+        get size() {
+          return this.rows.length;
+        },
+      })
+      .create({ rows: [{ price: 1 }, { price: 2 }, { price: 3 }] });
+    expect(store.total).toBe(5);
+    expectType<Equal<typeof store.expensive, number[]>>();
+    expectType<Equal<typeof store.total, number>>();
+    expectType<Equal<typeof store.size, number>>();
+    // @ts-expect-error
+    expect(() => types.model({}).views(undefined).create({})).not.toThrow();
+  });
   test("models created from the same base must not change each other", () => {
     const Base = types.model({ n: types.number });
     const A = Base.actions({
