@@ -19,11 +19,19 @@ type ToValues<Observables> = {
   >;
 };
 
+// A model that is inside another one, or that a function receives. `toJS` is optional
+// when it only has data, so that plain JSON can be used in its place.
+type ToChildModel<Observables, Views, Actions> =
+  | keyof Views
+  | keyof Actions extends never
+  ? ToValues<Observables> & Partial<ParseActions<Actions, Observables, Views>>
+  : ToModel<Observables, Views, Actions>;
+
 // The value created from any type. See `ToJSONValue` for the brackets.
 export type ToModelValue<T> = [T] extends [string | number | boolean]
   ? T
   : [T] extends [MSSModel<infer O, infer V, infer A>]
-    ? ToModel<O, V, A>
+    ? ToChildModel<O, V, A>
     : [T] extends [MSSArray<infer C>]
       ? ToModelArray<C>
       : [T] extends [MSSOptional<infer C, infer IncludeNull>]
@@ -40,4 +48,8 @@ type ToModelArray<C, All = C> = C extends
   : ObservableArray<All>;
 
 export type ParseModel<T> =
+  T extends MSSModel<infer O, infer V, infer A> ? ToChildModel<O, V, A> : never;
+
+// What `create` returns: always a real store, so `toJS` is never optional
+export type CreatedModel<T> =
   T extends MSSModel<infer O, infer V, infer A> ? ToModel<O, V, A> : never;

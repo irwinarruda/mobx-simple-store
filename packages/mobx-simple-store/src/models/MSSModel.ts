@@ -8,7 +8,7 @@ import { safeAssign } from "@utils/safeAssign";
 import type { ApplyObservableParams } from "@utils-types/ApplyObservableParams";
 import type { Merge } from "@utils-types/Merge";
 import type { ParseJSON } from "@utils-types/ParseJSON";
-import type { ParseModel, ToModel } from "@utils-types/ParseModel";
+import type { CreatedModel, ToModel } from "@utils-types/ParseModel";
 import { action, computed, flow, makeObservable, observable } from "mobx";
 import { MSSArray } from "./MSSArray";
 import { MSSConstant } from "./MSSConstant";
@@ -119,7 +119,7 @@ export class MSSModel<
   public create(
     initialData: ParseJSON<this>,
     currentPath = ""
-  ): ParseModel<this> {
+  ): CreatedModel<this> {
     const observableData = {} as any;
     const observableOptions = {} as any;
     for (const [name, instance] of Object.entries<any>(

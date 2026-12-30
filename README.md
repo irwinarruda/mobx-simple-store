@@ -132,8 +132,10 @@ type CarJSON = ParseJSON<typeof Car>; // the plain data
 type CarModel = ParseModel<typeof Car>; // the store, with views and actions
 
 const car = Car.create({ name: "Fusca", price: 9000, tags: ["blue"] });
-car.toJS!(); // back to plain JSON. It is always there, the ! is only for TypeScript
+car.toJS(); // back to plain JSON
 ```
+
+Every model and list has `toJS`. TypeScript only asks for a `!` where you can also assign plain JSON: on a list, as in `garage.cars.toJS!()`, and on a model without views or actions that is inside another one or typed as a `ParseModel`.
 
 | Type | What it holds |
 | --- | --- |
@@ -515,7 +517,7 @@ pnpm bench
 | `.views((self) => ({ … }))` | `.views({ … })`, with `this` |
 | `.actions((self) => ({ … }))` | `.actions({ … })`, with `this` |
 | `flow(function* () { … })` | `*method() { … }` |
-| `getSnapshot(store)` | `store.toJS!()` |
+| `getSnapshot(store)` | `store.toJS()` |
 | `applySnapshot(store.child, json)` | `this.child = cast(json)` inside an action |
 | `Instance<typeof Model>` | `ParseModel<typeof Model>` |
 | `SnapshotIn<typeof Model>` | `ParseJSON<typeof Model>` |

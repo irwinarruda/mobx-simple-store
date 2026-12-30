@@ -1,3 +1,5 @@
+// `toJS` is optional because plain arrays do not have it, and assigning one to a list
+// has to work: `store.list = []`.
 export interface ObservableArray<T, JSON = T, JSONWithViews = JSON>
   extends Omit<Array<T>, "replace" | "push" | "unshift" | "splice"> {
   toJS?: <I extends boolean = false>(args?: {
