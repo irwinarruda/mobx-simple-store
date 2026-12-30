@@ -1,5 +1,5 @@
 import { inspect } from "node:util";
-import { autorun, runInAction } from "mobx";
+import { autorun, observable, runInAction } from "mobx";
 
 import { types } from "../src";
 
@@ -232,5 +232,93 @@ describe("types.array of models", () => {
     runInAction(() => (items.length = 1));
     dispose();
     expect(seen).toStrictEqual([12, 20, 22, 14, 0]);
+  });
+});
+
+describe("assigning a list the items it already has", () => {
+  const Row = types.model({ id: types.number });
+  const Store = types.model({
+    names: types.array(types.string),
+    numbers: types.array(types.number),
+    rows: types.array(Row),
+    maybeNames: types.maybeNull(types.array(types.string)),
+    group: types.model({ names: types.array(types.string) }),
+  });
+
+  function createStore() {
+    return Store.create({
+      names: ["a", "b"],
+      numbers: [NaN, 0],
+      rows: [{ id: 1 }, { id: 2 }],
+      maybeNames: ["a"],
+      group: { names: ["a", "b"] },
+    });
+  }
+
+  // How many times a reader of the whole list runs because of `write`
+  function countRuns(list: any[], write: () => void) {
+    let runs = 0;
+    const dispose = autorun(() => {
+      list.slice();
+      runs++;
+    });
+    runInAction(write);
+    dispose();
+    return runs - 1;
+  }
+
+  test("must not notify", () => {
+    const store = createStore();
+    const { names, numbers, rows, group } = store;
+    const maybeNames = store.maybeNames!;
+    expect(countRuns(names, () => (store.names = ["a", "b"]))).toBe(0);
+    expect(countRuns(numbers, () => (store.numbers = [NaN, 0]))).toBe(0);
+    expect(countRuns(maybeNames, () => (store.maybeNames = ["a"]))).toBe(0);
+    expect(
+      countRuns(group.names, () => (store.group = { names: ["a", "b"] }))
+    ).toBe(0);
+    const [first, second] = rows;
+    const allRows = rows.filter((row) => row.id > 0) as any;
+    expect(countRuns(rows, () => (store.rows = allRows))).toBe(0);
+    expect(store.rows[0]).toBe(first);
+    expect(store.rows[1]).toBe(second);
+  });
+  test("must notify when an item, the order or the length changes", () => {
+    const store = createStore();
+    const { names, numbers, rows } = store;
+    for (const next of [["a", "c"], ["c", "a"], ["c"], ["c", "a"], []]) {
+      expect(countRuns(names, () => (store.names = next))).toBe(1);
+      expect(names).toStrictEqual(next);
+    }
+    // MobX tells 0 and -0 apart too
+    expect(countRuns(numbers, () => (store.numbers = [NaN, -0]))).toBe(1);
+    expect(
+      countRuns(rows, () => (store.rows = [{ id: 1 }, { id: 2 }] as any))
+    ).toBe(1);
+  });
+  test("must follow a list from outside the store and nothing else", () => {
+    const store = createStore();
+    const source = observable(["a", "b"]);
+    let runs = 0;
+    const dispose = autorun(() => {
+      runs++;
+      store.names = source;
+    });
+    runInAction(() => store.names.push("c"));
+    expect(runs).toBe(1);
+    runInAction(() => source.push("d"));
+    dispose();
+    expect(runs).toBe(2);
+    expect(store.names).toStrictEqual(["a", "b", "d"]);
+  });
+  test("must follow a list of rows from outside the store", () => {
+    const store = createStore();
+    const source = observable([{ id: 1 }], { deep: false });
+    const dispose = autorun(() => {
+      store.rows = source as any;
+    });
+    runInAction(() => source.push({ id: 2 }));
+    dispose();
+    expect(store.rows.map((row) => row.id)).toStrictEqual([1, 2]);
   });
 });

@@ -40,7 +40,10 @@ export function defineNode({
         // writing over the old one would lose it when two properties are swapped
         this[key] = instance!.create(data, path);
       } else if (isObservableArray(node)) {
-        node.replace(data);
+        // MobX notifies about every `replace`, even when nothing changes
+        if (!hasSameItems(node, data)) {
+          node.replace(data);
+        }
       } else {
         node._hydrate(data, path);
       }
@@ -49,4 +52,13 @@ export function defineNode({
       return this[key];
     },
   });
+}
+
+function hasSameItems(list: any[], data: any) {
+  // `data` is tracked, so a reaction that copies a list from elsewhere keeps following it
+  const items = untracked(() => list.slice());
+  return (
+    items.length === data.length &&
+    items.every((item, index) => Object.is(item, data[index]))
+  );
 }
