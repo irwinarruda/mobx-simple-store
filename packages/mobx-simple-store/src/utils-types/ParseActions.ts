@@ -1,13 +1,11 @@
-import type { ToJSON } from "./ParseJSON";
+import type { ToJS } from "./ToJS";
 
 // `toJS` is in only one of the two objects. TypeScript reads a property that is in both
 // before it is needed, and then a custom `toJS` could not use `this`.
 export type ParseActions<A, O, V> = {
   toJS: A extends { toJS: infer CustomToJS }
     ? ParseAction<CustomToJS>
-    : <I extends boolean = false>(args?: {
-        includeViews?: I;
-      }) => ToJSON<O, V, I>;
+    : ToJS<O, V>;
 } & {
   [P in keyof A as P extends "toJS" ? never : P]: ParseAction<A[P]>;
 };
