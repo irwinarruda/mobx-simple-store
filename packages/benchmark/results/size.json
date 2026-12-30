@@ -1,14 +1,14 @@
 {
   "mobx-simple-store": {
     "typical": {
-      "minified": 6372,
-      "gzip": 2393,
-      "brotli": 2177
+      "minified": 13093,
+      "gzip": 4832,
+      "brotli": 4462
     },
     "all": {
-      "minified": 6604,
-      "gzip": 2492,
-      "brotli": 2280
+      "minified": 13326,
+      "gzip": 4938,
+      "brotli": 4546
     }
   },
   "mobx-state-tree": {
