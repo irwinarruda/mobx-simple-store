@@ -1,0 +1,466 @@
+import { autorun, intercept, observable, runInAction } from "mobx";
+import { types } from "../src";
+
+const Tag = types.model({ name: types.string });
+const Row = types.model({
+  id: types.maybeNull(types.number),
+  name: types.string,
+  tag: types.maybeNull(Tag),
+  items: types.optional(types.array(Tag)),
+  words: types.optional(types.array(types.string)),
+});
+const Store = types.model({ rows: types.array(types.maybeNull(Row)) }).actions({
+  load(rows: any) {
+    this.rows = rows;
+  },
+});
+
+function createStore(...rows: any[]) {
+  return Store.create({ rows });
+}
+
+// Keeps only what the test wrote, without the properties that are undefined
+function getJSON(store: any) {
+  return JSON.parse(JSON.stringify(store.rows));
+}
+
+function countRuns(read: () => unknown) {
+  let runs = 0;
+  const stop = autorun(() => {
+    read();
+    runs++;
+  });
+  return () => {
+    stop();
+    return runs - 1;
+  };
+}
+
+describe("refreshing a list with JSON", () => {
+  test("a row with the same id must be updated in place", () => {
+    const store = createStore({ id: 1, name: "a" }, { id: 2, name: "b" });
+    const [first, second] = store.rows;
+    const firstRuns = countRuns(() => first!.name);
+    const secondRuns = countRuns(() => second!.name);
+    const listRuns = countRuns(() => store.rows.map((row) => row!.id));
+    store.load([
+      { id: 1, name: "a" },
+      { id: 2, name: "c" },
+    ]);
+    expect(store.rows[0]).toBe(first);
+    expect(store.rows[1]).toBe(second);
+    expect(second!.name).toBe("c");
+    expect([firstRuns(), secondRuns(), listRuns()]).toStrictEqual([0, 1, 0]);
+  });
+  test("rows that moved must be found by their id", () => {
+    const store = createStore(
+      { id: 1, name: "a" },
+      { id: 2, name: "b" },
+      { id: 3, name: "c" }
+    );
+    const [first, second, third] = store.rows;
+    const data = [
+      { id: 4, name: "new" },
+      { id: 3, name: "c" },
+      { id: 1, name: "changed" },
+    ];
+    store.load(data);
+    expect(getJSON(store)).toStrictEqual(data);
+    expect(store.rows[1]).toBe(third);
+    expect(store.rows[2]).toBe(first);
+    expect(store.rows).not.toContain(second);
+    expect(second!.name).toBe("b");
+  });
+  test("nested models and lists must be updated in place", () => {
+    const store = createStore({
+      id: 1,
+      name: "a",
+      tag: { name: "x" },
+      items: [{ name: "y" }, { name: "z" }],
+      words: ["one"],
+    });
+    const { tag, items, words } = store.rows[0]!;
+    const [y] = items!;
+    const wordRuns = countRuns(() => words!.length);
+    store.load([
+      {
+        id: 1,
+        name: "a",
+        tag: { name: "changed" },
+        items: [{ name: "y" }, { name: "changed" }],
+        words: ["one"],
+      },
+    ]);
+    const [row] = store.rows;
+    expect([row!.tag, row!.items, row!.words]).toStrictEqual([
+      tag,
+      items,
+      words,
+    ]);
+    expect(row!.tag).toBe(tag);
+    expect(row!.items![0]).toBe(y);
+    expect(tag!.name).toBe("changed");
+    expect(items![1].name).toBe("changed");
+    expect(wordRuns()).toBe(0);
+    const data = [{ id: 1, name: "a", tag: null, words: ["one", "two"] }];
+    store.load(data);
+    expect(getJSON(store)).toStrictEqual(data);
+    expect(row!.words).toBe(words);
+    store.load([{ id: 1, name: "a", tag: { name: "new" } }]);
+    expect(row!.tag!.name).toBe("new");
+    expect(row!.words).toBe(undefined);
+  });
+  test("without an id only an equal row must be kept", () => {
+    const store = types
+      .model({ tags: types.array(Tag) })
+      .create({ tags: [{ name: "a" }, { name: "b" }] });
+    const [first, second] = store.tags;
+    store.tags = [{ name: "a" }, { name: "c" }] as any;
+    expect(store.tags[0]).toBe(first);
+    expect(store.tags[1]).not.toBe(second);
+    expect(store.tags[1].name).toBe("c");
+    expect(second.name).toBe("b");
+  });
+  test("without an id a nested row must be created only once", () => {
+    function countLeafReads(depth: number) {
+      let reads = 0;
+      let model: any = Tag;
+      const leaf = (name: string): any => ({
+        get name() {
+          reads++;
+          return name;
+        },
+      });
+      const nest = (data: any) => {
+        for (let level = 0; level < depth; level++) {
+          data = { children: [data] };
+        }
+        return data.children;
+      };
+      for (let level = 0; level < depth; level++) {
+        model = types.model({ children: types.array(model) });
+      }
+      const store = model.create({ children: nest(leaf("a")) });
+      reads = 0;
+      store.children = nest(leaf("b"));
+      return reads;
+    }
+    expect(countLeafReads(6)).toBe(countLeafReads(1));
+  });
+  test("a null id must work as no id", () => {
+    const store = createStore(
+      { id: null, name: "a" },
+      { id: null, name: "b" },
+      { id: 1, name: "c" }
+    );
+    const [first, second] = store.rows;
+    const data = [
+      { id: null, name: "a" },
+      { id: null, name: "changed" },
+      { id: null, name: "c" },
+    ];
+    store.load(data);
+    expect(getJSON(store)).toStrictEqual(data);
+    expect(store.rows[0]).toBe(first);
+    expect(store.rows[1]).not.toBe(second);
+    expect(second!.name).toBe("b");
+  });
+  test("an id that is a view must work as no id", () => {
+    const Item = types.model({ key: types.number, n: types.number }).views({
+      get id() {
+        return this.key;
+      },
+    });
+    const store = types.model({ items: types.array(Item) }).create({
+      items: [
+        { key: 1, n: 1 },
+        { key: 2, n: 2 },
+      ],
+    });
+    const [first, second] = store.items;
+    store.items = [
+      { key: 1, n: 1 },
+      { key: 2, n: 3 },
+    ] as any;
+    expect(store.items[0]).toBe(first);
+    expect(store.items[1]).not.toBe(second);
+    expect(store.items[1].id).toBe(2);
+  });
+  test("null rows must stay null", () => {
+    const store = createStore({ id: 1, name: "a" }, null, { id: 3, name: "c" });
+    const [first] = store.rows;
+    store.load([null, { id: 3, name: "c" }, undefined, { id: 1, name: "b" }]);
+    expect(store.rows.map((row) => row?.name)).toStrictEqual([
+      undefined,
+      "c",
+      undefined,
+      "b",
+    ]);
+    expect(store.rows[0]).toBe(null);
+    expect(store.rows[3]).toBe(first);
+  });
+  test("an object with a row in each key must work as a list", () => {
+    const store = createStore({ id: 1, name: "a" }, { id: 7, name: "b" });
+    const [first, second] = store.rows;
+    store.load({ 1: { id: 1, name: "a" }, 7: { id: 7, name: "c" } });
+    expect(store.rows.slice()).toStrictEqual([first, second]);
+    expect(second!.name).toBe("c");
+    store.load({});
+    expect(store.rows.length).toBe(0);
+  });
+  test("an id that repeats must never repeat a model", () => {
+    const store = createStore({ id: 1, name: "a" }, { id: 2, name: "b" });
+    const repeated = [
+      { id: 1, name: "c" },
+      { id: 1, name: "d" },
+      { id: 2, name: "b" },
+      { id: 2, name: "e" },
+    ];
+    store.load(repeated);
+    expect(getJSON(store)).toStrictEqual(repeated);
+    expect(new Set(store.rows).size).toBe(4);
+    const moved = [{ id: 3, name: "f" }, ...repeated];
+    store.load(moved);
+    expect(getJSON(store)).toStrictEqual(moved);
+    expect(new Set(store.rows).size).toBe(5);
+  });
+  test("a constant that changes must create a new row", () => {
+    const Item = types.model({
+      id: types.number,
+      label: types.constant<string>(),
+      child: types.model({ label: types.constant<string>() }),
+    });
+    const store = types.model({ items: types.array(Item) }).create({
+      items: [
+        { id: 1, label: "a", child: { label: "a" } },
+        { id: 2, label: "b", child: { label: "b" } },
+        { id: 3, label: "c", child: { label: "c" } },
+      ],
+    });
+    const third = store.items[2];
+    let labels: string[] = [];
+    const stop = autorun(() => {
+      labels = store.items.map((item) => item.label + item.child.label);
+    });
+    runInAction(() => {
+      store.items = [
+        { id: 1, label: "x", child: { label: "a" } },
+        { id: 2, label: "b", child: { label: "y" } },
+        { id: 3, label: "c", child: { label: "c" } },
+      ] as any;
+    });
+    stop();
+    expect(labels).toStrictEqual(["xa", "by", "cc"]);
+    expect(store.items[2]).toBe(third);
+  });
+  test("a view or an action that hides a property must not stop the write", () => {
+    const Item = types
+      .model({
+        id: types.number,
+        a: types.number,
+        n: types.number,
+        m: types.number,
+      })
+      .views({
+        get n() {
+          return 42;
+        },
+      })
+      .actions({ m() {} });
+    const store = types.model({ items: types.array(Item) }).create({
+      items: [
+        { id: 1, a: 1, n: 1, m: 1 },
+        { id: 2, a: 1, n: 1, m: 1 },
+      ],
+    });
+    store.items = [
+      { id: 1, a: 9, n: 3, m: 3 },
+      { id: 2, a: 9, n: 3, m: 3 },
+    ] as any;
+    expect(store.items.map(({ a, n }) => [a, n])).toStrictEqual([
+      [9, 42],
+      [9, 42],
+    ]);
+  });
+  test("a list filled by an interceptor must have its own models", () => {
+    const store = createStore({ id: 1, name: "a" });
+    const mirror = createStore();
+    intercept(store.rows, (change) => {
+      if (change.type === "splice") {
+        (mirror.rows as any).replace(change.added);
+      }
+      return change;
+    });
+    store.load([{ id: 2, name: "b" }]);
+    expect(getJSON(mirror)).toStrictEqual([{ id: 2, name: "b" }]);
+    expect(mirror.rows[0]).not.toBe(store.rows[0]);
+  });
+  test("a frozen value must be replaced without a new row", () => {
+    const Item = types.model({
+      id: types.number,
+      name: types.string,
+      meta: types.frozen<{ size: number }>(),
+    });
+    const store = types
+      .model({ items: types.array(Item) })
+      .create({ items: [{ id: 1, name: "a", meta: { size: 1 } }] });
+    const [item] = store.items;
+    const nameRuns = countRuns(() => store.items[0].name);
+    const meta = { size: 1 };
+    runInAction(() => {
+      store.items = [{ id: 1, name: "a", meta }] as any;
+    });
+    expect(store.items[0]).toBe(item);
+    expect(item.meta).toBe(meta);
+    expect(nameRuns()).toBe(0);
+  });
+  test("models of the list must keep their values next to new data", () => {
+    const store = createStore(
+      { id: 1, name: "a", tag: { name: "x" } },
+      { id: 2, name: "b", tag: { name: "y" } }
+    );
+    const [first, second] = store.rows;
+    store.load([second, { id: 1, name: "new" }, first, second]);
+    expect(store.rows.map((row) => row!.name)).toStrictEqual([
+      "b",
+      "new",
+      "a",
+      "b",
+    ]);
+    expect(store.rows[0]).toBe(second);
+    expect(store.rows[2]).toBe(first);
+    expect(new Set(store.rows).size).toBe(4);
+  });
+  test("models can swap places inside the data", () => {
+    const store = createStore(
+      { id: 1, name: "a", tag: { name: "x" }, items: [{ name: "p" }] },
+      { id: 2, name: "b", tag: { name: "y" }, items: [{ name: "q" }] }
+    );
+    const [first, second] = store.rows;
+    store.load([
+      { ...second, id: 1 },
+      { ...first, id: 2 },
+    ]);
+    expect(store.rows[0]).toBe(first);
+    expect(getJSON(store)).toStrictEqual([
+      { id: 1, name: "b", tag: { name: "y" }, items: [{ name: "q" }] },
+      { id: 2, name: "a", tag: { name: "x" }, items: [{ name: "p" }] },
+    ]);
+  });
+  test("a partial splice must not touch the rows that it removes", () => {
+    const store = createStore({ id: 1, name: "a" }, { id: 2, name: "b" });
+    const [first, second] = store.rows;
+    const removed = store.rows.splice(0, 1, { id: 1, name: "c" });
+    expect(removed).toStrictEqual([first]);
+    expect(first!.name).toBe("a");
+    expect(store.rows[0]).not.toBe(first);
+    expect(store.rows[0]!.name).toBe("c");
+    expect(store.rows[1]).toBe(second);
+  });
+});
+
+describe("writes that fail", () => {
+  test("a list must not change when a row is incomplete", () => {
+    const store = createStore(
+      { id: 1, name: "a", items: [{ name: "x" }] },
+      { id: 2, name: "b", items: [{ name: "y" }] }
+    );
+    const rows = store.rows.slice();
+    const before = getJSON(store);
+    expect(() =>
+      store.load([
+        { id: 1, name: "changed", items: [] },
+        { id: 2, name: "changed", items: [{ name: "new" }, {}] },
+      ])
+    ).toThrow('at /rows[1]/items[1]: Missing data for property "name"');
+    expect(getJSON(store)).toStrictEqual(before);
+    expect(store.rows.slice()).toStrictEqual(rows);
+  });
+  test("the body of an error must not empty a list", () => {
+    const Page = types.model({
+      tags: types.array(Tag),
+      words: types.array(types.string),
+    });
+    const data = { tags: [{ name: "a" }], words: ["b"] };
+    const store = types.model({ page: Page }).create({ page: data });
+    const body = { message: "Unauthorized" } as any;
+    const writes = [
+      () => (store.page.tags = body),
+      () => (store.page.words = body),
+      () => (store.page = { ...data, tags: body } as any),
+      () => (store.page = { ...data, words: body } as any),
+      () => (store.page.tags as any).replace(body),
+      () => Page.create({ ...data, tags: body }),
+    ];
+    for (const write of writes) {
+      expect(write).toThrow();
+    }
+    expect(store.page.toJS!()).toStrictEqual(data);
+  });
+  test("a null in a row without an id must be refused, even when it is equal", () => {
+    const store = types
+      .model({ tags: types.array(Tag) })
+      .create({ tags: [{ name: "a" }] });
+    store.tags[0].name = null as any;
+    expect(() => {
+      store.tags = [{ name: null }] as any;
+    }).toThrow('at /tags[0]: Missing data for property "name"');
+  });
+  test("a model must not change when what is inside it is incomplete", () => {
+    const Address = types.model({ city: types.string, geo: Tag });
+    const store = types
+      .model({
+        user: types.model({ name: types.string, address: Address }),
+        users: types.array(types.model({ name: types.string, tag: Tag })),
+      })
+      .create({
+        user: { name: "a", address: { city: "b", geo: { name: "c" } } },
+        users: [{ name: "a", tag: { name: "b" } }],
+      });
+    const before = store.toJS!();
+    expect(() => {
+      store.user = {
+        name: "new",
+        address: { city: "new", geo: {} },
+      } as any;
+    }).toThrow('at /user/address/geo: Missing data for property "name"');
+    expect(() => {
+      store.users[0] = { name: "new", tag: {} } as any;
+    }).toThrow('at /users[0]/tag: Missing data for property "name"');
+    expect(store.toJS!()).toStrictEqual(before);
+  });
+});
+
+describe("writes outside an action", () => {
+  function countWarnings(write: () => void) {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+    write();
+    const { length } = warn.mock.calls;
+    warn.mockRestore();
+    return length;
+  }
+
+  test("MobX must warn once about an observed list", () => {
+    const store = createStore({ id: 1, name: "a" });
+    const write = (name: string) => () => {
+      store.rows = [{ id: 1, name }] as any;
+    };
+    expect(countWarnings(write("b"))).toBe(0);
+    const runs = countRuns(() => store.rows.map((row) => row!.name));
+    expect(countWarnings(write("c"))).toBe(1);
+    expect(countWarnings(() => store.load([]))).toBe(0);
+    expect(runs()).toBe(2);
+  });
+  test("a reaction must follow an observable array from outside", () => {
+    const store = types
+      .model({ words: types.array(types.string) })
+      .create({ words: [] });
+    const outside = observable.array(["a"]);
+    const runs = countRuns(() => {
+      store.words = outside;
+    });
+    runInAction(() => outside.push("b"));
+    expect(runs()).toBe(1);
+    expect(store.words).toStrictEqual(["a", "b"]);
+  });
+});

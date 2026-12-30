@@ -1,5 +1,5 @@
 import type { SetObservableParams } from "@utils-types/SetObservableParams";
-import { isObservableArray, untracked } from "mobx";
+import { untracked } from "mobx";
 import { hiddenKey } from "./hiddenKey";
 import { isNode } from "./isNode";
 import { isNullOrUndefined } from "./isNullOrUndefined";
@@ -15,7 +15,10 @@ export function defineNode({
   initialValue,
   isNullable = false,
   currentPath = "",
-}: SetObservableParams<{ create(data: any, currentPath: string): any }>) {
+}: SetObservableParams<{
+  create(data: any, currentPath: string): any;
+  update(node: any, data: any, currentPath: string): void;
+}>) {
   const key = hiddenKey(name);
   const path = joinPaths(currentPath, name);
   observableData[key] = isNullOrUndefined(initialValue)
@@ -39,10 +42,8 @@ export function defineNode({
         // A model or list that comes from a store is copied into a new one, because
         // writing over the old one would lose it when two properties are swapped
         this[key] = instance!.create(data, path);
-      } else if (isObservableArray(node)) {
-        node.replace(data);
       } else {
-        node._hydrate(data, path);
+        instance!.update(node, data, path);
       }
     },
     get() {

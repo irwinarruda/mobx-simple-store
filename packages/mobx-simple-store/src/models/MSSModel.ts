@@ -1,10 +1,13 @@
 import { defineNode } from "@utils/defineNode";
 import { hiddenKey } from "@utils/hiddenKey";
+import { isEqual } from "@utils/isEqual";
 import { isGenerator } from "@utils/isGenerator";
 import { isNode } from "@utils/isNode";
 import { isNullOrUndefined } from "@utils/isNullOrUndefined";
+import { joinPaths } from "@utils/joinPaths";
 import { mssError } from "@utils/mssError";
 import { safeAssign } from "@utils/safeAssign";
+import { updateNode, type Write } from "@utils/updateNode";
 import type { ApplyObservableParams } from "@utils-types/ApplyObservableParams";
 import type { Merge } from "@utils-types/Merge";
 import type { ParseJSON } from "@utils-types/ParseJSON";
@@ -26,6 +29,8 @@ export class MSSModel<
   private userActions: Actions;
   private viewDescriptors: Record<string, PropertyDescriptor>;
   private hiddenKeys: string[];
+  // Properties with the name of a view or an action, which takes their place
+  private replacedNames: Set<string>;
 
   constructor(
     initialObservables: Observables,
@@ -66,25 +71,12 @@ export class MSSModel<
         }
         return data;
       },
-      _hydrate(data: any, currentPath?: string) {
-        const self = this as any;
-        const observables = initialObservables as any;
-        const keys = Object.keys(observables);
-        // Before any write, so that a model with missing data keeps its old values
-        for (const key of keys) {
-          validateRequired(observables[key], key, data, currentPath);
-        }
-        // Plain data goes last: it changes models that the other keys may be moving
-        if (keys.some((key) => getWriteOrder(data[key]) < 2)) {
-          keys.sort((a, b) => getWriteOrder(data[a]) - getWriteOrder(data[b]));
-        }
-        // Maybe change this to a more optimal way if there is problem with rendering
-        for (const key of keys) {
-          self[key] = data[key];
-        }
-      },
       ...this.userActions,
     } as unknown as Actions;
+    this.replacedNames = new Set([
+      ...Object.keys(this.viewDescriptors),
+      ...Object.keys(this.currentActions),
+    ]);
   }
 
   // `actions` and `views` return a new model, so models that start from the same base
@@ -168,6 +160,56 @@ export class MSSModel<
     return store;
   }
 
+  public update(model: any, data: any, path: string) {
+    updateNode(this, model, data, path);
+  }
+
+  // Adds to `writes` what has to change in `model` to hold `data`
+  public plan(model: any, data: any, path: string, writes: Write[]) {
+    for (const name of Object.keys(this.currentObservables)) {
+      const type = this.currentObservables[name as keyof Observables];
+      const value = data[name];
+      validateRequired(type, name, data, path);
+      if (!Object.is(value, model[name]) && !this.replacedNames.has(name)) {
+        planProperty(model, name, type, value, path, writes);
+      }
+    }
+  }
+
+  // Data that `create` refuses is never equal, so that a list refuses it too
+  public isEqual(model: any, data: any) {
+    return Object.keys(this.currentObservables).every((name) => {
+      const type = this.currentObservables[name as keyof Observables];
+      return (
+        !isMissing(type, name, data) &&
+        isEqual(unwrapOptional(type), model[name], data[name])
+      );
+    });
+  }
+
+  // MobX tells nobody when a constant changes, so a row needs a new model for that
+  public hasSameConstants(model: any, data: any): boolean {
+    return Object.keys(this.currentObservables).every((name) => {
+      const type = unwrapOptional(
+        this.currentObservables[name as keyof Observables]
+      );
+      if (MSSConstant.isConstant(type)) {
+        return Object.is(model[name], data[name]);
+      }
+      return (
+        !MSSModel.isModel(type) ||
+        isNullOrUndefined(model[name]) ||
+        isNullOrUndefined(data[name]) ||
+        type.hasSameConstants(model[name], data[name])
+      );
+    });
+  }
+
+  // A view called `id` does not count, because the data does not have it
+  public getId(data: any) {
+    return "id" in this.currentObservables ? data?.id : undefined;
+  }
+
   public getProperties() {
     return {
       observables: this.currentObservables,
@@ -221,17 +263,6 @@ function hasNode(type: any) {
   return MSSModel.isModel(type) || MSSArray.isArray(type);
 }
 
-// Models and lists of a store, then arrays, which may hold some, then everything else
-function getWriteOrder(value: any) {
-  if (typeof value !== "object") {
-    return 2;
-  }
-  if (isNode(value)) {
-    return 0;
-  }
-  return Array.isArray(value) ? 1 : 2;
-}
-
 function unwrapOptional(type: any) {
   while (MSSOptional.isOptional(type)) {
     type = type.child;
@@ -239,17 +270,48 @@ function unwrapOptional(type: any) {
   return type;
 }
 
+function planProperty(
+  model: any,
+  name: string,
+  type: any,
+  value: any,
+  currentPath: string,
+  writes: Write[]
+) {
+  const child = unwrapOptional(type);
+  if (!hasNode(child) || isNullOrUndefined(value)) {
+    writes.push(() => {
+      model[name] = value;
+    });
+    return;
+  }
+  const path = joinPaths(currentPath, name);
+  if (isNullOrUndefined(model[name]) || isNode(value)) {
+    const node = child.create(value, path);
+    writes.push(() => {
+      // Writing it to the property itself would copy it once more
+      model[hiddenKey(name)] = node;
+    });
+    return;
+  }
+  child.plan(model[name], value, path, writes);
+}
+
 function validateRequired(
   type: any,
   name: string,
   data: any,
-  currentPath?: string
+  currentPath: string
 ) {
-  if (!isNullOrUndefined(data[name]) || MSSOptional.isOptional(type)) {
-    return;
-  }
-  // A direct write accepts `null`, so a model that comes from a store can hold it
-  if (hasNode(type) || !isNode(data) || !(name in data)) {
+  if (isMissing(type, name, data)) {
     mssError({ message: `Missing data for property "${name}"`, currentPath });
   }
+}
+
+function isMissing(type: any, name: string, data: any) {
+  if (!isNullOrUndefined(data[name]) || MSSOptional.isOptional(type)) {
+    return false;
+  }
+  // A direct write accepts `null`, so a model that comes from a store can hold it
+  return hasNode(type) || !isNode(data) || !(name in data);
 }

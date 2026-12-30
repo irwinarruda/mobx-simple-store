@@ -4,7 +4,7 @@
 
 <h1 align="center">Mobx Simple Store</h1>
 
-<h3 align="center">The model tree you like from mobx-state-tree,<br>on plain MobX, in under 3 kB.</h3>
+<h3 align="center">The model tree you like from mobx-state-tree,<br>on plain MobX, in about 3 kB.</h3>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/mobx-simple-store"><img src="https://img.shields.io/npm/v/mobx-simple-store?color=2E9E44&labelColor=0D1117" alt="npm version"></a>
@@ -147,13 +147,33 @@ car.toJS!(); // back to plain JSON. It is always there, the ! is only for TypeSc
 | `types.constant<T>()` | A value that MobX does not observe |
 | `types.compose(A, B, …)` | One model with everything from the others |
 
-Creating a model without required data throws, with the path to it: `[mobx-simple-store] Error at /cars[0]: Missing data for property "price"`. Writing incomplete JSON over a model throws the same way, and that model keeps its old values. If the missing data is in a nested model, what was written before it stays.
+Creating a model without required data throws, with the path to it: `[mobx-simple-store] Error at /cars[0]: Missing data for property "price"`. Writing incomplete JSON throws the same way and changes nothing, even when the missing data is deep inside it, because everything is checked before anything is written.
 
 What a write does depends on what you give it:
 
-- **Plain JSON** updates the model that is already there, so whoever holds it sees the new values. A list keeps being the same list, with new models inside.
+- **Plain JSON** updates the model that is already there, so whoever holds it sees the new values. A list keeps being the same list, and its rows are matched by their `id`, as described below.
 - **A model or list from a store** is copied into a new one. That is why swapping works: `[list[0], list[1]] = [list[1], list[0]]`.
 - **A reordered or filtered list** assigned back to itself keeps the same models.
+
+When you assign JSON to a list, a row whose `id` is already there is updated in place, wherever it moved to, and only what changed is written. So a refresh draws again only the rows that changed. The `id` is any property with that name, except a view. A row without one, or with a `null` one, is kept only if the data in its place is equal, and becomes a new model otherwise. So does a row with a `types.constant` that changed.
+
+```ts
+const Product = types.model({ id: types.number, price: types.number });
+const shop = types
+  .model({ products: types.array(Product) })
+  .create({ products: [{ id: 1, price: 10 }] });
+
+const [selected] = shop.products;
+shop.products = [{ id: 2, price: 5 }, { id: 1, price: 12 }];
+selected.price; // 12, and it is now shop.products[1]
+```
+
+This also means that a refresh writes over a row that somebody holds:
+
+- **A form that edits the row itself** loses what the user typed. Let it edit a copy: assigning `selected` to a property like `draft: types.maybeNull(Product)` makes one.
+- **To undo a write or compare with it**, save `shop.products.toJS!()` before it. The models you saved with `slice()` are the ones that change.
+
+Only an assignment matches rows. `push`, `splice` and the other methods of the list always create new models from JSON.
 
 ### Views and actions
 
@@ -284,8 +304,8 @@ Of 26 tasks, MSS is faster in **23** and MST in **3**.
 <!-- /benchmark:summary -->
 
 - **MSS is usually 2 to 5 times faster.** Sorting, filtering and replacing large lists is where MST falls far behind.
-- **MST is faster** at creating rows nobody reads, at exporting JSON after a small change and, by a little, at refreshing a list where few rows changed.
-- **MST redraws far less.** After a refresh where 100 of 10,000 rows changed, a UI draws 100 rows again with MST and all 10,000 with MSS. On a screen, that can matter more than everything else here.
+- **MST is faster** at creating rows nobody reads and at exporting JSON after a small change.
+- **Both redraw only what changed.** After a refresh where 100 of 10,000 rows changed, a UI draws 100 rows again. On a screen, that can matter more than everything else here.
 - **MSS uses about 40% less memory** for a list you read. For one you never read, it uses about 1.7 times more.
 - **MobX by hand beats both** in almost everything. MSS costs about twice as much to create and keep a list, so it still has room to improve.
 
@@ -298,11 +318,11 @@ Of 26 tasks, MSS is faster in **23** and MST in **3**.
 
 Each line to the right is ten times faster than the one before. The thin line on each bar is its 95% range: how much the result moves with the noise between runs.
 
-**Where MST falls behind.** When you assign a sorted or filtered list, MST searches the old items one by one to find the match for each new one, so twice the rows is about four times the work. Pushing one at a time, or assigning different rows, is slow for another reason: each write copies the whole list of children. MSS only asks whether an item is already one of its models. If it is, it stays; if not, a new one is created.
+**Where MST falls behind.** When you assign a sorted or filtered list, MST searches the old items one by one to find the match for each new one, so twice the rows is about four times the work. Pushing one at a time, or assigning different rows, is slow for another reason: each write copies the whole list of children. MSS goes through the list once: a model that is already there stays, JSON updates the row with the same `id`, and anything else becomes a new row.
 
 You can avoid much of this in MST: clear the list before you assign different rows, and sort in a view instead of reordering the stored list.
 
-**Where MST is ahead.** It does not build the MobX object of a row until something reads it, it matches rows by identifier on a refresh and only touches what changed, and it keeps the JSON it exported and reuses every part that is still valid. MSS does all of that work again each time.
+**Where MST is ahead.** It does not build the MobX object of a row until something reads it, and it keeps the JSON it exported and reuses every part that is still valid. MSS builds every row at once and exports everything again each time.
 
 <details>
 <summary><strong>Every time, with its 95% range</strong></summary>
@@ -459,7 +479,8 @@ pnpm bench
 **Pros**
 
 - **Fast with a lot of data.** Usually 2 to 5 times faster than MST, and much more when large lists are sorted, filtered or replaced.
-- **Tiny.** About 2.4 kB gzipped, against about 20 kB, and no dependencies besides MobX.
+- **Tiny.** About 3 kB gzipped, against about 20 kB, and no dependencies besides MobX.
+- **Refreshes keep the same objects.** New JSON updates the rows that changed, matched by their `id`, and leaves the rest alone, so only those draw again.
 - **Less memory** for data that is on the screen.
 - **Less syntax.** Plain objects with `this`, no `self`, and generator methods instead of `flow`.
 - **Functions see each other** in the same block, in any order, with their types.
@@ -468,9 +489,9 @@ pnpm bench
 
 **Cons**
 
-- **Lists are rebuilt.** Assigning new JSON to a list creates all of its models again, even the unchanged ones, so every row on the screen draws again. A single nested model is updated in place.
+- **Rows are matched only by a property named `id`.** In a list whose models have another key, or none, a row that changed becomes a new model, and so does every row after one that was inserted.
 - **No runtime validation.** Missing data throws, but a `price` that arrives as `"abc"` is stored as it is. So is a `null` you assign to `price` directly, and then `create` and other models refuse that JSON.
-- **A failed write is not undone.** Missing data is checked one model at a time, so when a nested model fails, what was written before it stays.
+- **A failed action is not undone.** One write with missing data changes nothing, but what the action wrote before it stays.
 - **Fewer types.** No map, enumeration, literal, general union, date, identifier or reference, and an array cannot hold another array directly.
 - **No default values.** `types.optional` means "can be `undefined`", not "has a default" as in MST.
 - **No snapshots, patches, middleware, lifecycle hooks or access to the parent**, so undo and time travel are yours to build.
@@ -498,7 +519,7 @@ pnpm bench
 - **Slow with large lists.** Sorting or filtering 10,000 stored rows takes seconds.
 - **Slower to write.** Every change goes through the tree, its middleware and its patches, even if you use none of them.
 - **More memory** once the data is read.
-- **About eight times bigger** in the bundle.
+- **About seven times bigger** in the bundle.
 - **More to write.** Every block is a function that takes `self`, async actions need `flow`, and in TypeScript the functions of one block only see each other through `this` or local functions.
 - **Checks are off in production** unless you call them or set `ENABLE_TYPE_CHECK=true`, so what fails in development can pass there.
 - **A tree has rules.** An object can only live in one place, and touching one that was removed logs a warning.
@@ -506,7 +527,7 @@ pnpm bench
 ### Which one to use
 
 - **Use MSS** when you load a lot of data, read and edit it often, care about bundle size, and want MobX with a clear structure and little else.
-- **Use MST** when you need undo, references, validation or patches, or when large lists are polled and most rows stay the same.
+- **Use MST** when you need undo, references, validation or patches.
 - **Use MobX alone** when every millisecond counts and you are happy to write the classes. It is the fastest of the three in most tasks here.
 
 ## Coming from mobx-state-tree
@@ -523,7 +544,8 @@ pnpm bench
 | `types.maybe(type)` | `types.optional(type)` |
 | `types.optional(type, value)` | No defaults: pass the value to `create` |
 | `types.union(types.string, types.number)` | `types.stringOrNumber` |
-| `types.identifier`, `types.reference` | `types.string` or `types.number`, and look it up yourself |
+| `types.identifier` | `types.string` or `types.number`, in a property named `id` |
+| `types.reference` | `types.string` or `types.number`, and look it up yourself |
 | `types.enumeration("Size", ["s", "m"])` | `types.frozen<"s" \| "m">()`, checked only by TypeScript |
 
 ## Roadmap
