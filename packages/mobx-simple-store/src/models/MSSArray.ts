@@ -1,3 +1,4 @@
+import { modelsToJS, valuesToJS } from "@utils/exportStore";
 import { isNode } from "@utils/isNode";
 import { isNullOrUndefined } from "@utils/isNullOrUndefined";
 import { joinPaths } from "@utils/joinPaths";
@@ -13,15 +14,6 @@ import { MSSOptional } from "./MSSOptional";
 
 // Where a list of models is, for the errors of the models inside it
 const Path = Symbol("path");
-
-// The `toJS` of every list, so one more list costs only its data
-function valuesToJS(this: any[]) {
-  return this.slice();
-}
-
-function modelsToJS(this: any[], args?: { includeViews?: boolean }) {
-  return this.map((item) => (isNullOrUndefined(item) ? item : item.toJS(args)));
-}
 
 export class MSSArray<Child> {
   public child: Child;

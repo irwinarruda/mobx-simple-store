@@ -66,7 +66,7 @@ export class MSSModel<
         createProperty(name, type, FirstObservable + index)
     );
     return createStoreClass(properties, this.currentViews, {
-      ...createDefaultActions(properties, Object.keys(this.currentViews)),
+      ...createDefaultActions(properties),
       ...this.currentActions,
     });
   }
@@ -100,25 +100,9 @@ function createProperty(name: string, type: any, index: number) {
   return new ValueProperty(name, isOptional, index, { name, deep });
 }
 
-function createDefaultActions(properties: Property[], viewNames: string[]) {
+function createDefaultActions(properties: Property[]) {
   const names = properties.map(({ name }) => name);
   return {
-    toJS(this: any, args?: { includeViews?: boolean }) {
-      const data: any = {};
-      for (const name of names) {
-        const value = this[name];
-        data[name] = isNode(value) ? value.toJS(args) : value;
-      }
-      if (args?.includeViews) {
-        for (const name of viewNames) {
-          const value = this[name];
-          if (typeof value !== "function") {
-            data[name] = value;
-          }
-        }
-      }
-      return data;
-    },
     _hydrate(this: any, data: any, currentPath?: string) {
       // Before any write, so that a model with missing data keeps its old values
       for (const property of properties) {
@@ -141,9 +125,6 @@ function createDefaultActions(properties: Property[], viewNames: string[]) {
 
 // Models and lists of a store, then arrays, which may hold some, then everything else
 function getWriteOrder(value: any) {
-  if (typeof value !== "object") {
-    return 2;
-  }
   if (isNode(value)) {
     return 0;
   }
