@@ -205,6 +205,106 @@ describe("types.array of models", () => {
     expect(store.items[0]).toBe(two);
     expect(store.items[1]).toBe(three);
   });
+  test("rows that stay must keep the same models, in any order", () => {
+    const Row = types.model({ n: types.number });
+    const orders = [
+      [0, 1, 2, 3],
+      [1, 3],
+      [3],
+      [],
+      [3, 2, 1, 0],
+      [1, 0, 3],
+      [0, 3, 1, 2],
+      [2, 3, 0, 1],
+    ];
+    for (const order of orders) {
+      const store = types
+        .model({ rows: types.array(Row) })
+        .create({ rows: [{ n: 0 }, { n: 1 }, { n: 2 }, { n: 3 }] });
+      const rows = store.rows.slice();
+      store.rows = order.map((n) => rows[n]) as any;
+      expect(store.rows.map((row) => rows.indexOf(row))).toStrictEqual(order);
+    }
+  });
+  test("a model that is twice in the new list must be copied once", () => {
+    for (const order of [
+      [0, 0, 1],
+      [1, 0, 0],
+      [1, 1, 0],
+    ]) {
+      const store = createStore();
+      const rows = store.items.slice();
+      store.items = order.map((index) => rows[index]) as any;
+      const kept = store.items.filter((item) => rows.includes(item));
+      expect(new Set(store.items).size).toBe(3);
+      expect(kept).toHaveLength(2);
+      expectModels(
+        store.items,
+        order.map((index) => rows[index].n)
+      );
+    }
+  });
+  test("rows that stay must work next to new data and empty values", () => {
+    const { optionalItems } = createStore();
+    const [first] = optionalItems;
+    const items = optionalItems as any;
+    items.replace([undefined, { n: 5 }, first, null, { n: 6 }]);
+    expect(items[2]).toBe(first);
+    expect(items.toJS()).toStrictEqual([
+      undefined,
+      { n: 5 },
+      { n: 1 },
+      null,
+      { n: 6 },
+    ]);
+    const [, five] = items;
+    items.replace([first, undefined, five]);
+    expect(items[0]).toBe(first);
+    expect(items[2]).toBe(five);
+  });
+  test("a list that comes as an object with keys must be read as a list", () => {
+    const items = createItems();
+    items.replace({ 3: { n: 7 }, 8: { n: 9 } });
+    expectModels(items, [7, 9]);
+    const store = Store.create({
+      items: { a: { n: 1 }, b: { n: 2 } } as any,
+      optionalItems: [],
+    });
+    expectModels(store.items, [1, 2]);
+  });
+  // MobX 6 only: MobX 7 always uses proxies
+  test("lists that MobX makes without proxies must keep their items", () => {
+    configure({ useProxies: "never" } as any);
+    try {
+      const Row = types.model({ items: types.array(Item) });
+      const store = types.model({ rows: types.array(Row) }).create({
+        rows: [{ items: [{ n: 1 }, { n: 2 }] }, { items: [{ n: 3 }] }],
+      });
+      const [first, second] = store.rows.slice();
+      runInAction(() => {
+        store.rows[0] = second;
+        store.rows[1] = first;
+      });
+      expectModels(store.rows[0].items, [3]);
+      expectModels(store.rows[1].items, [1, 2]);
+      const [one, two] = store.rows;
+      const items = one.items;
+      one.items = two.items;
+      two.items = items;
+      expectModels(one.items, [1, 2]);
+      expectModels(two.items, [3]);
+      two.items = observable.array([{ n: 4 }, { n: 5 }]) as any;
+      expectModels(two.items, [4, 5]);
+    } finally {
+      configure({ useProxies: "always" } as any);
+    }
+  });
+  test("a list that comes as nothing must be read as an empty list", () => {
+    const items = createItems();
+    items.replace(null as any);
+    expect(items).toHaveLength(0);
+    expect(types.array(Item).create(undefined as any)).toHaveLength(0);
+  });
   test("adding a model that lives elsewhere must create a copy", () => {
     const store = createStore();
     const other = createStore();
