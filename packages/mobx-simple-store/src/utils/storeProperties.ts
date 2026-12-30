@@ -57,12 +57,18 @@ export class Property {
     return isNode(data) && this.name in data;
   }
 
+  // The value, without looking for the property by its name when it has an observable
+  public read(store: any) {
+    return store[this.name];
+  }
+
   // Whether the store holds `value` already. If so, `writes` gets the objects of
   // `types.frozen` that are equal, but not the same.
   public planEqual(store: any, value: any, _writes: Write[]) {
     return Object.is(store[this.name], value);
   }
 
+  // Only asked to constants, and to models and lists, which can have one inside
   public hasSameConstants(store: any, value: any) {
     return Object.is(store[this.name], value);
   }
@@ -136,10 +142,6 @@ export class ValueProperty extends Property {
       return false;
     }
     writes.push({ type: this, node: store, value });
-    return true;
-  }
-
-  public hasSameConstants(_store: any, _value: any) {
     return true;
   }
 

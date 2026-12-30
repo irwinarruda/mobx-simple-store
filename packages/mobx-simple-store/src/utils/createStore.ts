@@ -17,6 +17,9 @@ export function createStore<T extends MSSModel<any, any, any>>({
   return () => {
     if (!_store) {
       _store = model.create(initialData, windowPropertyName || ".");
+      // The store has its own values. This function can live as long as the app, and would
+      // keep the JSON in memory too.
+      initialData = undefined as any;
       if (windowPropertyName && typeof window !== "undefined") {
         (window as any)[windowPropertyName] = _store;
       }
