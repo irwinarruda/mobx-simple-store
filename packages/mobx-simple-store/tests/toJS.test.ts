@@ -423,6 +423,26 @@ describe("toJS of a whole tree", () => {
     remove(first, "price");
     expect(first.toJS()).toStrictEqual({ ...createRow(3), price: undefined });
   });
+  test("must leave out a property that was deleted", () => {
+    const table = createTable();
+    delete table.first.note;
+    delete table.rows[0].price;
+    const data = createData() as any;
+    delete data.first.note;
+    delete data.rows[0].price;
+    expect(JSON.stringify(table.toJS())).toBe(JSON.stringify(data));
+    expect(JSON.stringify(table.rows.toJS())).toBe(JSON.stringify(data.rows));
+  });
+  test("must use a getter that was replaced", () => {
+    const table = createTable();
+    jest.spyOn(table.first, "price", "get").mockReturnValue(42);
+    Object.defineProperty(table.rows[0], "price", { get: () => 43 });
+    const { first, rows } = table.toJS();
+    expect([first.price, rows[0].price, rows[1].price]).toStrictEqual([
+      42, 43, 2,
+    ]);
+    expect(table.rows.toJS()[0].price).toBe(43);
+  });
   test("must use the values of a clone, or of an object around the store", () => {
     const { first } = createTable();
     const data = { ...createRow(3), price: 5 };

@@ -1,6 +1,5 @@
 import { action } from "mobx";
-import { Hidden, isNode } from "./isNode";
-import { Administration, FirstObservable, Store } from "./storeProperties";
+import { isNode } from "./isNode";
 
 type ExportArgs = { includeViews?: boolean };
 
@@ -60,13 +59,9 @@ function readNode(node: any, args?: ExportArgs) {
 
 function readModel(store: any, modelExport: ModelExport, args?: ExportArgs) {
   const { properties, views } = modelExport;
-  const boxes = getBoxes(store, modelExport);
   const data: any = {};
-  for (let index = 0; index < properties.length; index++) {
-    const name = properties[index];
-    // A constant does not have a box, and neither does a property that a view replaced
-    const box = boxes[FirstObservable + index];
-    const value = box ? box.raw() : store[name];
+  for (const name of properties) {
+    const value = store[name];
     data[name] = isNode(value) ? readNode(value, args) : value;
   }
   if (args?.includeViews) {
@@ -78,18 +73,4 @@ function readModel(store: any, modelExport: ModelExport, args?: ExportArgs) {
     }
   }
   return data;
-}
-
-// Where the values of a store object are. Reading them there is faster than through its
-// accessors, but it misses what is different about a clone, a Proxy around the object, or
-// one that was given to MobX, so those have no boxes here. An object of another model has
-// none either, because its boxes are in the order of that model. A property that was
-// deleted or defined again without MobX cannot be noticed.
-function getBoxes(store: any, modelExport: ModelExport): any[] {
-  const hidden = store[Hidden];
-  return hidden?.[Store] === store &&
-    !hidden[Administration] &&
-    store[Export] === modelExport
-    ? hidden
-    : [];
 }
