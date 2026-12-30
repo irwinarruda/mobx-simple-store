@@ -156,7 +156,11 @@ export class MSSArray<Child> {
       const itemPath = joinPaths(path, index);
       const row = findRow(item, index);
       if (this.canUpdate(row, item) && takeModel(row)) {
-        this.model.plan(row, item, itemPath, writes);
+        // Without an `id` the row is equal, so there is nothing to write. Reading it again
+        // here would do so once for each level of lists inside it.
+        if (!isNullOrUndefined(this.model.getId(item))) {
+          this.model.plan(row, item, itemPath, writes);
+        }
         return row;
       }
       return this.createRow(item, itemPath);
