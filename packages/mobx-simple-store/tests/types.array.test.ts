@@ -1,5 +1,5 @@
 import { inspect } from "node:util";
-import { autorun, runInAction } from "mobx";
+import { autorun, configure, observable, runInAction } from "mobx";
 
 import { types } from "../src";
 
@@ -271,6 +271,33 @@ describe("types.array of models", () => {
       optionalItems: [],
     });
     expectModels(store.items, [1, 2]);
+  });
+  // MobX 6 only: MobX 7 always uses proxies
+  test("lists that MobX makes without proxies must keep their items", () => {
+    configure({ useProxies: "never" } as any);
+    try {
+      const Row = types.model({ items: types.array(Item) });
+      const store = types.model({ rows: types.array(Row) }).create({
+        rows: [{ items: [{ n: 1 }, { n: 2 }] }, { items: [{ n: 3 }] }],
+      });
+      const [first, second] = store.rows.slice();
+      runInAction(() => {
+        store.rows[0] = second;
+        store.rows[1] = first;
+      });
+      expectModels(store.rows[0].items, [3]);
+      expectModels(store.rows[1].items, [1, 2]);
+      const [one, two] = store.rows;
+      const items = one.items;
+      one.items = two.items;
+      two.items = items;
+      expectModels(one.items, [1, 2]);
+      expectModels(two.items, [3]);
+      two.items = observable.array([{ n: 4 }, { n: 5 }]) as any;
+      expectModels(two.items, [4, 5]);
+    } finally {
+      configure({ useProxies: "always" } as any);
+    }
   });
   test("a list that comes as nothing must be read as an empty list", () => {
     const items = createItems();

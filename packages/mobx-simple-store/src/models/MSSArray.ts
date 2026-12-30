@@ -6,6 +6,7 @@ import {
   type IArrayWillChange,
   type IArrayWillSplice,
   intercept,
+  isObservableArray,
   observable,
 } from "mobx";
 import { MSSModel } from "./MSSModel";
@@ -111,8 +112,12 @@ export class MSSArray<Child> {
       any
     >;
     const takeModel = createTakeModel(removedModels);
-    // Also reads a list that comes as an object, like `{ "0": {...} }`, or as nothing
-    return Object.values(readables ?? []).map((readable, index) =>
+    // `Object.values` also reads a list that comes as an object, like `{ "0": {...} }`,
+    // or as nothing. It sees no items in a MobX 6 list made with `useProxies: "never"`.
+    const items = isObservableArray(readables)
+      ? readables.slice()
+      : Object.values(readables ?? []);
+    return items.map((readable, index) =>
       isNullOrUndefined(readable) || takeModel(readable)
         ? readable
         : instance.create(readable, joinPaths(currentPath, startIndex + index))
