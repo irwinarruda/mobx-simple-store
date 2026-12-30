@@ -1,15 +1,11 @@
-import {
-  _getGlobalState,
-  computed,
-  isObservableArray,
-  observable,
-  set,
-} from "mobx";
+import { _getGlobalState, computed, observable, set } from "mobx";
 import { hiddenKey } from "./hiddenKey";
+import { isEqual } from "./isEqual";
 import { Hidden, isNode } from "./isNode";
 import { isNullOrUndefined } from "./isNullOrUndefined";
 import { joinPaths } from "./joinPaths";
 import { mssError } from "./mssError";
+import type { NodeType, Write } from "./updateNode";
 
 // `Hidden` is one key with a list, which costs less time and memory than a key for each
 // thing the object has to remember. These are the positions:
@@ -27,6 +23,7 @@ export const FirstObservable = 3;
 export class Property {
   // A view or an action with the same name takes its place
   public isReplaced = false;
+  public isAction = false;
 
   constructor(
     public name: string,
@@ -38,11 +35,7 @@ export class Property {
   }
 
   public validate(data: any, path?: string) {
-    if (
-      isNullOrUndefined(data[this.name]) &&
-      !this.isOptional &&
-      !this.isNullAccepted(data)
-    ) {
+    if (this.isMissing(data)) {
       mssError({
         message: `Missing data for property "${this.name}"`,
         currentPath: path,
@@ -50,9 +43,35 @@ export class Property {
     }
   }
 
+  public isMissing(data: any) {
+    return (
+      isNullOrUndefined(data[this.name]) &&
+      !this.isOptional &&
+      !this.isNullAccepted(data)
+    );
+  }
+
   // A direct write accepts `null`, so a model that comes from a store can hold it
   protected isNullAccepted(data: any) {
     return isNode(data) && this.name in data;
+  }
+
+  // Whether `value`, which is data for this property, is what the store holds already
+  public isEqual(store: any, value: any) {
+    return Object.is(store[this.name], value);
+  }
+
+  public hasSameConstants(store: any, value: any) {
+    return this.isEqual(store, value);
+  }
+
+  // Adds to `writes` what has to change to hold `value`
+  public plan(store: any, value: any, _path: string, writes: Write[]) {
+    writes.push({ type: this, node: store, value });
+  }
+
+  public write(store: any, value: any) {
+    store[this.name] = value;
   }
 }
 
@@ -88,6 +107,11 @@ export class ValueProperty extends Property {
       : box.raw();
   }
 
+  // What `store.name = value` does
+  public assign(store: any, value: any) {
+    this.write(store, value);
+  }
+
   public write(store: any, value: any) {
     // Who listens to the whole object, or to MobX with `spy`, only hears about writes that
     // go through the administration
@@ -101,13 +125,17 @@ export class ValueProperty extends Property {
     }
   }
 
+  public hasSameConstants(_store: any, _value: any) {
+    return true;
+  }
+
   public getObservable(store: any) {
     return store[Hidden][this.index];
   }
 }
 
 // A property that holds a model or a list. MobX writes straight to the names it knows, and
-// only `write` can read JSON, so MobX knows it by a hidden name.
+// only `assign` can read JSON, so MobX knows it by a hidden name.
 export class NodeProperty extends ValueProperty {
   public hiddenAccessor = createAccessor(this, false);
 
@@ -115,7 +143,7 @@ export class NodeProperty extends ValueProperty {
     name: string,
     isOptional: boolean,
     index: number,
-    private type: { create(data: any, path: string): any }
+    private type: NodeType
   ) {
     super(name, isOptional, index, { name, deep: false }, hiddenKey(name));
     // `set` of MobX 6.0 replaces a property it does not know, if it can
@@ -129,7 +157,7 @@ export class NodeProperty extends ValueProperty {
     super.create(store, node, path);
   }
 
-  public write(store: any, value: any) {
+  public assign(store: any, value: any) {
     const node = this.getObservable(store).raw();
     const path = joinPaths(store[Hidden][Path], this.name);
     if (isNullOrUndefined(value)) {
@@ -139,17 +167,40 @@ export class NodeProperty extends ValueProperty {
             "Cannot set undefined data. Try wrapping the model with types.optional or types.maybeNull",
         });
       }
-      super.write(store, value);
+      this.write(store, value);
     } else if (value === node) {
       return;
     } else if (isNullOrUndefined(node) || isNode(value)) {
       // A model or list that comes from a store is copied into a new one, because
       // writing over the old one would lose it when two properties are swapped
-      super.write(store, this.type.create(value, path));
-    } else if (isObservableArray(node)) {
-      node.replace(value);
+      this.write(store, this.type.create(value, path));
     } else {
-      node._hydrate(value, path);
+      this.type.update(node, value, path);
+    }
+  }
+
+  public isEqual(store: any, value: any) {
+    return isEqual(this.type, store[this.name], value);
+  }
+
+  public hasSameConstants(store: any, value: any) {
+    const node = store[this.name];
+    return (
+      isNullOrUndefined(node) ||
+      isNullOrUndefined(value) ||
+      this.type.hasSameConstants(node, value)
+    );
+  }
+
+  public plan(store: any, value: any, currentPath: string, writes: Write[]) {
+    const node = store[this.name];
+    const path = joinPaths(currentPath, this.name);
+    if (isNullOrUndefined(value)) {
+      super.plan(store, value, path, writes);
+    } else if (isNullOrUndefined(node) || isNode(value)) {
+      super.plan(store, this.type.create(value, path), path, writes);
+    } else {
+      this.type.plan(node, value, path, writes);
     }
   }
 
@@ -171,7 +222,7 @@ export class ViewProperty {
     return this.getObservable(store).get();
   }
 
-  public write(store: any, value: any) {
+  public assign(store: any, value: any) {
     this.getObservable(store).set(value);
   }
 
@@ -198,7 +249,7 @@ function createAccessor(
       return property.read(this);
     },
     set(value) {
-      property.write(this, value);
+      property.assign(this, value);
     },
   };
 }
