@@ -135,7 +135,7 @@ const car = Car.create({ name: "Fusca", price: 9000, tags: ["blue"] });
 car.toJS(); // back to plain JSON
 ```
 
-Every model and list has `toJS`. Inside an `observer` or a reaction it is reactive: it runs again when any value in it changes. TypeScript only asks for a `!` where you can also assign plain JSON: on a list, as in `garage.cars.toJS!()`, and on a model without views or actions that is inside another one or typed as a `ParseModel`.
+Every model and list has `toJS`. Inside an `observer` or a reaction it is reactive: it runs again when any value in it changes. To read without that, as in a reaction that also writes to the same store, use `untracked(() => car.toJS())` from MobX. TypeScript only asks for a `!` where you can also assign plain JSON: on a list, as in `garage.cars.toJS!()`, and on a model without views or actions that is inside another one or typed as a `ParseModel`.
 
 | Type | What it holds |
 | --- | --- |
