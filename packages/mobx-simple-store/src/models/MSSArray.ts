@@ -11,6 +11,18 @@ import {
 import { MSSModel } from "./MSSModel";
 import { MSSOptional } from "./MSSOptional";
 
+// Where a list of models is, for the errors of the models inside it
+const Path = Symbol("path");
+
+// The `toJS` of every list, so one more list costs only its data
+function valuesToJS(this: any[]) {
+  return this.slice();
+}
+
+function modelsToJS(this: any[], args?: { includeViews?: boolean }) {
+  return this.map((item) => (isNullOrUndefined(item) ? item : item.toJS(args)));
+}
+
 export class MSSArray<Child> {
   public child: Child;
   constructor(child: Child) {
@@ -43,29 +55,26 @@ export class MSSArray<Child> {
         : Array.from(initialData),
       { deep: false }
     );
-    if (hasModelChild) {
-      intercept(observableArray, (change) =>
-        this.parseChange(change, currentPath)
-      );
+    if (!hasModelChild) {
+      return Object.defineProperty(observableArray, "toJS", {
+        value: valuesToJS,
+      });
     }
-    return Object.defineProperty(observableArray, "toJS", {
-      value(this: any[], args?: { includeViews?: boolean }) {
-        return hasModelChild
-          ? this.map((item) =>
-              isNullOrUndefined(item) ? item : item.toJS(args)
-            )
-          : this.slice();
-      },
+    intercept(observableArray, this.parseChange);
+    return Object.defineProperties(observableArray, {
+      [Path]: { value: currentPath },
+      toJS: { value: modelsToJS },
     });
   }
 
   // MobX sends every write through here before applying it: `update` is
   // `array[index] = value`, `splice` is everything else (push, replace, sort, length...).
-  private parseChange(
-    change: IArrayWillChange<any> | IArrayWillSplice<any>,
-    currentPath: string
-  ) {
+  // An arrow function, because MobX calls it without `this`. All lists of the type share it.
+  private parseChange = (
+    change: IArrayWillChange<any> | IArrayWillSplice<any>
+  ) => {
     const { object, index } = change;
+    const currentPath = (object as any)[Path];
     if (change.type === "splice") {
       change.added = this.parseReadablesToModels(
         change.added,
@@ -95,7 +104,7 @@ export class MSSArray<Child> {
       index
     )[0];
     return change;
-  }
+  };
 
   // Models in `removedModels` are only being moved (sort, filter...), so they are kept.
   // Anything else is treated as data and becomes a new model.
