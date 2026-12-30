@@ -157,6 +157,193 @@ describe("refreshing a list with JSON", () => {
     // The same data keeps every row
     expect(countLeafReads(6, "a")).toBe(countLeafReads(1, "a"));
   });
+  test("without an id a row must stay when its frozen objects are equal", () => {
+    const Item = types.model({
+      name: types.string,
+      meta: types.frozen<object>(),
+      tags: types.array(types.frozen<object>()),
+      stops: types.array(types.model({ place: types.frozen<object>() })),
+    });
+    const store = types.model({ items: types.array(Item) }).create({
+      items: [],
+    });
+    const getData = (last = 1): any => [
+      {
+        name: "a",
+        meta: { list: [1, { deep: null }], date: new Date(5) },
+        tags: [{ name: "b" }, { name: "c" }],
+        stops: [{ place: { city: "d" } }, { place: { city: "e", last } }],
+      },
+    ];
+    store.items = getData();
+    const [item] = store.items;
+    const [stop] = item.stops;
+    const { tags } = item;
+    const data = getData();
+    store.items = data;
+    expect(store.items[0]).toBe(item);
+    expect(item.stops[0]).toBe(stop);
+    expect(item.tags).toBe(tags);
+    // The new objects are the ones in the store, as with any other write
+    expect(item.meta).toBe(data[0].meta);
+    expect(item.tags[1]).toBe(data[0].tags[1]);
+    expect(stop.place).toBe(data[0].stops[0].place);
+
+    // One change anywhere makes a new row, and the old one keeps everything it had
+    const changed = getData(2);
+    store.items = changed;
+    expect(store.items[0]).not.toBe(item);
+    expect(store.toJS().items).toStrictEqual(changed);
+    expect(item.meta).toBe(data[0].meta);
+    expect(item.tags[1]).toBe(data[0].tags[1]);
+    expect(stop.place).toBe(data[0].stops[0].place);
+  });
+  test("a refresh with equal frozen objects must only run what reads them", () => {
+    const Item = types.model({ name: types.string, meta: types.frozen() });
+    const store = types.model({ items: types.array(Item) }).create({
+      items: [{ name: "a", meta: { n: 1 } }],
+    });
+    let nameRuns = 0;
+    let metaRuns = 0;
+    const stopName = autorun(() => {
+      store.items.map((item) => item.name);
+      nameRuns++;
+    });
+    const stopMeta = autorun(() => {
+      store.items.map((item) => item.meta);
+      metaRuns++;
+    });
+    runInAction(() => {
+      store.items = [{ name: "a", meta: { n: 1 } }] as any;
+    });
+    stopName();
+    stopMeta();
+    expect([nameRuns, metaRuns]).toStrictEqual([1, 2]);
+  });
+  test("frozen values that are not equal JSON must make a new row", () => {
+    class Point {
+      constructor(public x: number) {}
+    }
+    const inside: any = { n: 1 };
+    inside.self = { inside };
+    const sameInside: any = { n: 1 };
+    sameInside.self = { inside: sameInside };
+    // Too large to compare, and deep enough to fill the call stack
+    const nest = (levels: number) => {
+      let value = {};
+      for (let level = 0; level < levels; level++) {
+        value = { value };
+      }
+      return value;
+    };
+    const pairs: [any, any][] = [
+      [{ a: 1 }, { a: 2 }],
+      [{ a: 1 }, { a: 1, b: 2 }],
+      [{ a: undefined }, { b: 1 }],
+      [{ a: 1 }, { a: "1" }],
+      [{ a: {} }, { a: null }],
+      [{ a: null }, { a: {} }],
+      [[1], { 0: 1 }],
+      [[1, 2], [1]],
+      [new Date(1), new Date(2)],
+      [new Date(1), {}],
+      [new Point(1), new Point(1)],
+      [new Map(), new Map()],
+      [() => 1, () => 1],
+      [inside, sameInside],
+      [nest(5000), nest(5000)],
+    ];
+    const Item = types.model({ value: types.frozen<any>() });
+    const Store = types.model({ items: types.array(Item) });
+    for (const [before, after] of pairs) {
+      const store = Store.create({ items: [{ value: before }] });
+      const [item] = store.items;
+      store.items = [{ value: after }] as any;
+      expect(store.items[0]).not.toBe(item);
+      expect(store.items[0].value).toBe(after);
+      expect(item.value).toBe(before);
+    }
+  });
+  test("a view that hides a frozen property must not be written", () => {
+    const Item: any = types.model({ meta: types.frozen() }).views({
+      get meta() {
+        return { n: 1 };
+      },
+    });
+    const store: any = types.model({ items: types.array(Item) }).create({
+      items: [{ meta: { n: 2 } }],
+    });
+    store.items = [{ meta: { n: 1 } }];
+    expect(store.items[0].meta).toStrictEqual({ n: 1 });
+  });
+  test("a list hidden by a view or an action must not be compared or written", () => {
+    const Item: any = types
+      .model({
+        first: types.frozen(),
+        list: types.array(types.frozen()),
+        other: types.array(types.frozen()),
+        run: types.array(types.frozen()),
+      })
+      .views({
+        get list() {
+          return [{ n: 1 }];
+        },
+        get other(): any {
+          return this.list;
+        },
+      })
+      .actions({ run() {} });
+    const store: any = types.model({ items: types.array(Item) }).create({
+      items: [{ first: { n: 0 }, list: [], other: [], run: [] }],
+    });
+    const [item] = store.items;
+    const data = [
+      { first: { n: 0 }, list: [{ n: 1 }], other: [{ n: 1 }], run: [{ n: 1 }] },
+    ];
+    store.items = data;
+    expect(store.items[0]).toBe(item);
+    expect(item.first).toBe(data[0].first);
+    expect(item.list).toStrictEqual([{ n: 1 }]);
+    expect(typeof item.run).toBe("function");
+  });
+  test("a view that returns another list must not receive the data it hides", () => {
+    const Item: any = types
+      .model({
+        shown: types.array(types.frozen()),
+        hidden: types.array(types.frozen()),
+      })
+      .views({
+        get hidden(): any {
+          return this.shown;
+        },
+      });
+    const store: any = types.model({ items: types.array(Item) }).create({
+      items: [{ shown: [{ n: 1 }], hidden: [{ n: 1 }] }],
+    });
+    const data = [{ shown: [{ n: 1 }], hidden: [{ n: 1 }] }];
+    store.items = data;
+    expect(store.items[0].shown[0]).toBe(data[0].shown[0]);
+  });
+  test("without an id a constant or a nested model that changed must make a new row", () => {
+    const Item = types.model({
+      code: types.constant<string>(),
+      tag: types.maybeNull(Tag),
+    });
+    const store = types.model({ items: types.array(Item) }).create({
+      items: [{ code: "a", tag: null }],
+    });
+    const load = (item: any) => {
+      const [before] = store.items;
+      store.items = [item] as any;
+      expect(store.toJS().items).toStrictEqual([item]);
+      return store.items[0] === before;
+    };
+    expect(load({ code: "a", tag: null })).toBe(true);
+    expect(load({ code: "b", tag: null })).toBe(false);
+    expect(load({ code: "b", tag: { name: "c" } })).toBe(false);
+    expect(load({ code: "b", tag: { name: "c" } })).toBe(true);
+    expect(load({ code: "b", tag: null })).toBe(false);
+  });
   test("a null id must work as no id", () => {
     const store = createStore(
       { id: null, name: "a" },
@@ -245,6 +432,24 @@ describe("refreshing a list with JSON", () => {
       store.items = [{ id: 1, words: { message: "Unauthorized" } }] as any;
     }).toThrow("at /items[0]/words: An object is not a list");
     expect(item.words.slice()).toStrictEqual(["b"]);
+  });
+  test("an id that repeats must create the second row as any new one", () => {
+    const Item = types.model({
+      id: types.number,
+      words: types.array(types.string),
+    });
+    const store = types
+      .model({ items: types.array(Item) })
+      .create({ items: [{ id: 1, words: ["a"] }] });
+    // A new row reads an object as an empty list, and one that stays refuses it
+    store.items = [
+      { id: 1, words: ["b"] },
+      { id: 1, words: { c: 1 } },
+    ] as any;
+    expect(store.toJS().items).toStrictEqual([
+      { id: 1, words: ["b"] },
+      { id: 1, words: [] },
+    ]);
   });
   test("an id that repeats must never repeat a model", () => {
     const store = createStore({ id: 1, name: "a" }, { id: 2, name: "b" });

@@ -1,9 +1,9 @@
 import { modelsToJS, valuesToJS } from "@utils/exportStore";
-import { isEqual } from "@utils/isEqual";
 import { isNode } from "@utils/isNode";
 import { isNullOrUndefined } from "@utils/isNullOrUndefined";
 import { joinPaths } from "@utils/joinPaths";
 import { mssError } from "@utils/mssError";
+import { planEqual } from "@utils/planEqual";
 import { updateNode, type Write } from "@utils/updateNode";
 import {
   type IArrayWillChange,
@@ -97,11 +97,7 @@ export class MSSArray<Child> {
     const path = joinPaths(currentPath, index);
     // Plain data updates the model that is already there. A model is copied into a new
     // one, because writing over the old one would lose it when two items are swapped.
-    if (
-      !isNullOrUndefined(currentModel) &&
-      !isNullOrUndefined(change.newValue) &&
-      !isNode(change.newValue)
-    ) {
+    if (isDataFor(currentModel, change.newValue)) {
       this.model.update(currentModel, change.newValue, path);
       return null;
     }
@@ -155,14 +151,12 @@ export class MSSArray<Child> {
       }
       const itemPath = joinPaths(path, index);
       const row = findRow(item, index);
-      if (this.canUpdate(row, item) && takeModel(row)) {
-        // Without an `id` the row is equal, so there is nothing to write. Reading it again
-        // here would do so once for each level of lists inside it.
-        if (!isNullOrUndefined(this.model.getId(item))) {
-          this.model.plan(row, item, itemPath, writes);
-        }
+      const { length } = writes;
+      if (this.planRow(row, item, itemPath, writes, takeModel)) {
         return row;
       }
+      // The row does not stay, so nothing is written to it
+      writes.length = length;
       return this.createRow(item, itemPath);
     });
   }
@@ -181,21 +175,40 @@ export class MSSArray<Child> {
     };
   }
 
-  private canUpdate(row: any, item: any) {
-    if (isNullOrUndefined(row) || isNullOrUndefined(item) || isNode(item)) {
+  // Whether `row` can stay with the data of `item`. If so, `writes` has what changes in it.
+  private planRow(
+    row: any,
+    item: any,
+    path: string,
+    writes: Write[],
+    takeModel: (row: any) => boolean
+  ) {
+    if (!isDataFor(row, item)) {
       return false;
     }
     // Without an `id` nobody can say which row the data is about, so it has to be equal
-    return isNullOrUndefined(this.model.getId(item))
-      ? this.model.isEqual(row, item)
-      : this.model.hasSameConstants(row, item);
+    if (isNullOrUndefined(this.model.getId(item))) {
+      return this.model.planEqual(row, item, writes) && takeModel(row);
+    }
+    if (!this.model.hasSameConstants(row, item) || !takeModel(row)) {
+      return false;
+    }
+    this.model.plan(row, item, path, writes);
+    return true;
   }
 
-  public isEqual(list: any[], data: any) {
-    return (
+  // Whether `list` holds `data` already. If so, `writes` gets the values of `types.frozen`
+  // that are equal, but not the same objects.
+  public planEqual(list: any[], data: any, writes: Write[]) {
+    const isSame =
       list.length === data.length &&
-      list.every((item, index) => isEqual(this.model, item, data[index]))
-    );
+      list.every((item, index) =>
+        planEqual(this.model, item, data[index], writes)
+      );
+    if (isSame && !this.hasModelChild && !hasSameItems(list, data)) {
+      writes.push({ type: this, node: list, value: Array.from(data) });
+    }
+    return isSame;
   }
 
   // Its rows are matched one by one, and each one asks this about itself
@@ -218,6 +231,13 @@ export class MSSArray<Child> {
   public static isArray(value: any) {
     return value instanceof MSSArray;
   }
+}
+
+// Whether there is a model, and `value` is plain data that can be written over it
+function isDataFor(model: any, value: any) {
+  return (
+    !isNullOrUndefined(model) && !isNullOrUndefined(value) && !isNode(value)
+  );
 }
 
 function hasSameItems(items: any[], data: any) {

@@ -4,7 +4,7 @@
 
 <h1 align="center">Mobx Simple Store</h1>
 
-<h3 align="center">The model tree you like from mobx-state-tree,<br>on plain MobX, in about 4 kB.</h3>
+<h3 align="center">The model tree you like from mobx-state-tree,<br>on plain MobX, in about 5 kB.</h3>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/mobx-simple-store"><img src="https://img.shields.io/npm/v/mobx-simple-store?color=2E9E44&labelColor=0D1117" alt="npm version"></a>
@@ -175,7 +175,7 @@ What a write does depends on what you give it:
 - **A reordered or filtered list** assigned back to itself keeps the same models.
 - **The items a list already has**, in the same order, change nothing, so nothing is drawn again. This includes `types.frozen` objects edited in place: put a new object in the list instead.
 
-When you assign JSON to a list, a row whose `id` is already there is updated in place, wherever it moved to, and only what changed is written. So a refresh draws again only the rows that changed. The `id` is any property with that name, except a view. A row without one, or with a `null` one, is kept only if the data in its place is equal, and becomes a new model otherwise. So does a row with a `types.constant` that changed.
+When you assign JSON to a list, a row whose `id` is already there is updated in place, wherever it moved to, and only what changed is written. So a refresh draws again only the rows that changed. The `id` is any property with that name, except a view. A row without one, or with a `null` one, is kept only if the data in its place is equal, also the JSON and dates inside a `types.frozen` (up to 1,000 objects in each), and becomes a new model otherwise. So does a row with a `types.constant` that changed.
 
 ```ts
 const Product = types.model({ id: types.number, price: types.number });
@@ -506,7 +506,7 @@ pnpm bench
 **Pros**
 
 - **Fast with a lot of data.** Usually 5 to 40 times faster than MST, and much more when large lists are sorted, filtered or replaced.
-- **Tiny.** About 4 kB gzipped, against about 20 kB, and no dependencies besides MobX.
+- **Tiny.** About 5 kB gzipped, against about 20 kB, and no dependencies besides MobX.
 - **Refreshes keep the same objects.** New JSON updates the rows that changed, matched by their `id`, and leaves the rest alone, so only those draw again.
 - **Less memory**, about nine times less for a list you read.
 - **Less syntax.** Plain objects with `this`, no `self`, and generator methods instead of `flow`.
@@ -546,7 +546,7 @@ pnpm bench
 - **Slow with large lists.** Sorting or filtering 10,000 stored rows takes seconds.
 - **Slower to write.** Every change goes through the tree, its middleware and its patches, even if you use none of them.
 - **More memory** once the data is read.
-- **About five times bigger** in the bundle.
+- **About four times bigger** in the bundle.
 - **More to write.** Every block is a function that takes `self`, async actions need `flow`, and in TypeScript the functions of one block only see each other through `this` or local functions.
 - **Checks are off in production** unless you call them or set `ENABLE_TYPE_CHECK=true`, so what fails in development can pass there.
 - **A tree has rules.** An object can only live in one place, and touching one that was removed logs a warning.

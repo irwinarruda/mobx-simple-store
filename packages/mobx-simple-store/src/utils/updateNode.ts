@@ -12,7 +12,7 @@ export type NodeType = {
   create(data: any, path: string): any;
   update(node: any, data: any, path: string): void;
   plan(node: any, data: any, path: string, writes: Write[]): void;
-  isEqual(node: any, data: any): boolean;
+  planEqual(node: any, data: any, writes: Write[]): boolean;
   hasSameConstants(node: any, data: any): boolean;
 };
 
