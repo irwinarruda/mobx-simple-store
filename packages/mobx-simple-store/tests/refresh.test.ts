@@ -129,8 +129,8 @@ describe("refreshing a list with JSON", () => {
     expect(store.tags[1].name).toBe("c");
     expect(second.name).toBe("b");
   });
-  test("without an id a nested row must be created only once", () => {
-    function countLeafReads(depth: number) {
+  test("without an id a nested row must be read only once", () => {
+    function countLeafReads(depth: number, next: string) {
       let reads = 0;
       let model: any = Tag;
       const leaf = (name: string): any => ({
@@ -150,10 +150,12 @@ describe("refreshing a list with JSON", () => {
       }
       const store = model.create({ children: nest(leaf("a")) });
       reads = 0;
-      store.children = nest(leaf("b"));
+      store.children = nest(leaf(next));
       return reads;
     }
-    expect(countLeafReads(6)).toBe(countLeafReads(1));
+    expect(countLeafReads(6, "new")).toBe(countLeafReads(1, "new"));
+    // The same data keeps every row
+    expect(countLeafReads(6, "a")).toBe(countLeafReads(1, "a"));
   });
   test("a null id must work as no id", () => {
     const store = createStore(
