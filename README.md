@@ -149,6 +149,23 @@ Every model and list has `toJS`. TypeScript only asks for a `!` where you can al
 | `types.constant<T>()` | A value that MobX does not observe |
 | `types.compose(A, B, …)` | One model with everything from the others |
 
+A model can hold itself, for folders or comments. Write that property as a getter, and give a return type to the views that go down the tree:
+
+```ts
+const Folder = types
+  .model({
+    name: types.string,
+    get folders() {
+      return types.array(Folder);
+    },
+  })
+  .views({
+    get count(): number {
+      return this.folders.reduce((sum, folder) => sum + folder.count, 1);
+    },
+  });
+```
+
 Creating a model without required data throws, with the path to it: `[mobx-simple-store] Error at /cars[0]: Missing data for property "price"`. Writing incomplete JSON over a model throws the same way, and that model keeps its old values. If the missing data is in a nested model, what was written before it stays.
 
 What a write does depends on what you give it:

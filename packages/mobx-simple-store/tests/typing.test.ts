@@ -1,5 +1,6 @@
 import {
   type CreatedModel,
+  cast,
   type ParseJSON,
   type ParseModel,
   toGenerator,
@@ -327,6 +328,43 @@ describe("actions and views", () => {
       .compose(One, Two, One, One, One, One, types.model({ n7: types.boolean }))
       .create({ n1: 1, n7: true });
     expect(store.toJS!()).toStrictEqual({ n1: 1, n2: undefined, n7: true });
+  });
+  test("a model can hold itself through a getter", () => {
+    const Folder = types
+      .model({
+        id: types.number,
+        get children() {
+          return types.array(Folder);
+        },
+        get shortcut() {
+          return types.maybeNull(Folder);
+        },
+      })
+      .views({
+        get count(): number {
+          return this.children.reduce((sum, child) => sum + child.count, 1);
+        },
+      })
+      .actions({
+        rename(id: number) {
+          this.id = id;
+        },
+      });
+    const child = { id: 2, children: [{ id: 3, children: [] }] };
+    const folder = Folder.create({ id: 1, children: [child] });
+    folder.children[0].children[0].rename(4);
+    folder.children.push({ id: 5, children: [] });
+    folder.shortcut = cast({ id: 6, children: [] });
+    expect(folder.count).toBe(4);
+    expect(folder.shortcut?.shortcut?.count).toBe(undefined);
+    expect(folder.toJS!().children[0].children[0].id).toBe(4);
+    expectType<Equal<(typeof folder.children)[number]["id"], number>>();
+    folder.children = [];
+    expect(folder.count).toBe(1);
+    expect(() => {
+      // @ts-expect-error
+      Folder.create({ id: 1, children: [{ id: 2 }] });
+    }).toThrow('/children[0]: Missing data for property "children"');
   });
 });
 

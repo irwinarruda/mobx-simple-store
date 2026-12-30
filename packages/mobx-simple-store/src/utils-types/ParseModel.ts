@@ -5,18 +5,25 @@ import type { ObservableArray } from "./ObservableArray";
 import type { Optional } from "./Optional";
 import type { ParseActions } from "./ParseActions";
 import type { ToJSONValue } from "./ParseJSON";
-import type { Shape } from "./Shape";
 
 // The store created from a model
 export type ToModel<Observables, Views, Actions> = ToValues<Observables> &
   Views &
   ParseActions<Actions, Observables, Views>;
 
-// `-readonly` because a property written as a getter can be changed in the store
-type ToValues<Observables> = {
-  -readonly [K in keyof Shape<Observables>]: ToModelValue<
-    Observables[K & keyof Observables]
-  >;
+type AnyOptional = MSSOptional<any, any>;
+
+// The same keys as in `Shape`, but filtered with `as`, which TypeScript only works out
+// when it reads a property. A model with a getter that returns itself needs that, or it
+// becomes `any`. `-readonly` because such a property can be changed in the store.
+type ToValues<T> = {
+  -readonly [K in keyof T as T[K] extends AnyOptional
+    ? never
+    : K]: ToModelValue<T[K]>;
+} & {
+  -readonly [K in keyof T as T[K] extends AnyOptional
+    ? K
+    : never]?: ToModelValue<T[K]>;
 };
 
 // A model that is inside another one, or that a function receives. `toJS` is optional
