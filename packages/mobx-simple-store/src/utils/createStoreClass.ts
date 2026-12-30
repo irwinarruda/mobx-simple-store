@@ -22,6 +22,7 @@ export function createStoreClass(
   actions: object
 ) {
   // The functions, and the names that the object does not show. Both go on the prototype.
+  // They are configurable, so that `safeAssign` can put something else over a copied one.
   const functions: PropertyDescriptorMap = Object.create(null);
   const hiddenAccessors: PropertyDescriptorMap = Object.create(null);
   addActions(functions, actions, new Set(properties.map(({ name }) => name)));
@@ -98,7 +99,11 @@ function addActions(
     const value = isGenerator(run) ? flow(run) : action(name, run);
     // A function can be replaced, as tests do. But when a property has the same name, the
     // write can be JSON for that property, and it must not take the place of the action.
-    functions[name] = { value, writable: !propertyNames.has(name) };
+    functions[name] = {
+      configurable: true,
+      value,
+      writable: !propertyNames.has(name),
+    };
   }
 }
 
@@ -120,7 +125,11 @@ function addViews(
     } else {
       validateFunction(name, view.value);
       // A view that takes arguments has no single value to cache
-      functions[name] = { value: view.value, writable: true };
+      functions[name] = {
+        configurable: true,
+        value: view.value,
+        writable: true,
+      };
     }
   }
   return properties;
