@@ -157,7 +157,7 @@ What a write does depends on what you give it:
 
 ### Views and actions
 
-Views are getters that MobX caches while something observes them. A view can also be a function with arguments, which is reactive but not cached. Actions change the state. Functions can use each other through `this`, in any order, even inside the same block.
+Views are getters that MobX caches while something observes them. A getter that makes a new list each time, like `this.rows.filter(…)`, keeps giving the old one when it has the same items as the last time, so the list on the screen is not drawn after every change. A view can also be a function with arguments, which is reactive but not cached. Actions change the state. Functions can use each other through `this`, in any order, even inside the same block.
 
 ```ts
 const Counter = types.model({ count: types.number });
@@ -459,7 +459,7 @@ pnpm bench
 **Pros**
 
 - **Fast with a lot of data.** Usually 2 to 5 times faster than MST, and much more when large lists are sorted, filtered or replaced.
-- **Tiny.** About 2.4 kB gzipped, against about 20 kB, and no dependencies besides MobX.
+- **Tiny.** About 2.5 kB gzipped, against about 20 kB, and no dependencies besides MobX.
 - **Less memory** for data that is on the screen.
 - **Less syntax.** Plain objects with `this`, no `self`, and generator methods instead of `flow`.
 - **Functions see each other** in the same block, in any order, with their types.

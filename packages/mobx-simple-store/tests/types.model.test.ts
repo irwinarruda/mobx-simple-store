@@ -419,3 +419,173 @@ describe("types.model", () => {
     expect(store.am[0].n).toBe(1);
   });
 });
+
+describe("views that return a new list", () => {
+  const Row = types.model({ id: types.number, price: types.number });
+  const Store = types
+    .model({
+      rows: types.array(Row),
+      ids: types.array(types.number),
+      otherIds: types.array(types.number),
+      showOther: types.boolean,
+    })
+    .views({
+      get byPrice() {
+        return this.rows.slice().sort((a, b) => a.price - b.price);
+      },
+      get prices() {
+        return this.rows.map((row) => row.price);
+      },
+      get summary() {
+        return { count: this.rows.length };
+      },
+      get highestPrice() {
+        return Math.max(...this.prices);
+      },
+      get shownIds() {
+        return this.showOther ? this.otherIds : this.ids;
+      },
+      get shownRows(): any[] {
+        return this.showOther ? this.byPrice : [];
+      },
+      get idByPosition() {
+        const ids = new Array<number>(4);
+        for (const row of this.rows) {
+          ids[row.price / 10] = row.id;
+        }
+        return ids;
+      },
+    });
+
+  function createStore() {
+    return Store.create({
+      rows: [
+        { id: 1, price: 10 },
+        { id: 2, price: 20 },
+      ],
+      ids: [1, 2],
+      otherIds: [1, 2],
+      showOther: false,
+    });
+  }
+
+  // What a reader of a view gets, once for each time it runs
+  function collect<T>(read: () => T) {
+    const seen: T[] = [];
+    const dispose = autorun(() => {
+      seen.push(read());
+    });
+    return { seen, dispose };
+  }
+
+  test("must keep the old list while the items are the same", () => {
+    const store = createStore();
+    const { seen, dispose } = collect(() => store.byPrice);
+    // The first change of a view that is read again always gives a new list
+    runInAction(() => (store.rows[1].price = 15));
+    expect(seen).toHaveLength(2);
+    runInAction(() => (store.rows[1].price = 20));
+    runInAction(() => (store.rows[1].price = 25));
+    expect(seen).toHaveLength(2);
+    expect(store.byPrice).toBe(seen[1]);
+    dispose();
+  });
+  test("must notify when an action changes the list and gives it to the store", () => {
+    const store = createStore();
+    const ids = collect(() => store.byPrice.map((row) => row.id));
+    const prices = collect(() => store.prices.slice());
+    runInAction(() => (store.rows[1].price = 25));
+    runInAction(() => {
+      const rows = store.byPrice.reverse();
+      rows[0].price = 5;
+      store.rows = cast(rows);
+    });
+    runInAction(() => {
+      const rows = store.byPrice;
+      rows.pop();
+      store.rows = cast(rows);
+    });
+    ids.dispose();
+    prices.dispose();
+    expect(ids.seen).toStrictEqual([[1, 2], [1, 2], [2, 1], [2]]);
+    expect(prices.seen).toStrictEqual([[10, 20], [10, 25], [5, 10], [5]]);
+  });
+  test("must not keep a list that was changed by whoever read it", () => {
+    const store = createStore();
+    const [first, second] = store.rows;
+    const { dispose } = collect(() => store.byPrice);
+    runInAction(() => (second.price = 25));
+    store.byPrice.reverse();
+    runInAction(() => (second.price = 30));
+    expect(store.byPrice[0]).toBe(first);
+    dispose();
+  });
+  test("must notify when another view returned the changed list", () => {
+    const store = createStore();
+    const ids = collect(() => store.byPrice.map((row) => row.id));
+    const shown = collect(() => store.shownRows.map((row) => row.id));
+    runInAction(() => (store.rows[1].price = 10));
+    runInAction(() => {
+      const rows = store.byPrice.reverse();
+      store.showOther = true;
+      expect(store.shownRows).toBe(rows);
+      store.rows = cast(rows);
+    });
+    ids.dispose();
+    shown.dispose();
+    expect(ids.seen.pop()).toStrictEqual([2, 1]);
+    expect(shown.seen.pop()).toStrictEqual([2, 1]);
+  });
+  test("must notify when an empty place of the list gets an item", () => {
+    const store = createStore();
+    const { seen, dispose } = collect(() => Array.from(store.idByPosition));
+    runInAction(() => (store.rows[1].price = 30));
+    runInAction(() => store.rows.push(cast({ id: 3, price: 0 })));
+    runInAction(() => (store.rows.length = 2));
+    dispose();
+    expect(seen).toStrictEqual([
+      [undefined, 1, 2, undefined],
+      [undefined, 1, undefined, 2],
+      [3, 1, undefined, 2],
+      [undefined, 1, undefined, 2],
+    ]);
+  });
+  test("must give a new list when an item, the order or the length changes", () => {
+    const store = createStore();
+    const [first, second] = store.rows;
+    const byPrice = collect(() => store.byPrice);
+    const prices = collect(() => store.prices);
+    runInAction(() => (first.price = 30));
+    runInAction(() => (store.rows.length = 1));
+    byPrice.dispose();
+    prices.dispose();
+    expect(byPrice.seen).toEqual([[first, second], [second, first], [first]]);
+    expect(byPrice.seen[1][0]).toBe(second);
+    expect(prices.seen).toStrictEqual([[10, 20], [30, 20], [30]]);
+  });
+  test("must follow the list of the store that the view returns", () => {
+    const store = createStore();
+    const { seen, dispose } = collect(() => store.shownIds.length);
+    runInAction(() => (store.showOther = true));
+    expect(store.shownIds).toBe(store.otherIds);
+    runInAction(() => store.otherIds.push(3));
+    dispose();
+    expect(seen).toStrictEqual([2, 2, 3]);
+  });
+  test("must not notify when a view gives the same value", () => {
+    const store = createStore();
+    const { seen, dispose } = collect(() => store.highestPrice);
+    runInAction(() => (store.rows[0].price = 15));
+    dispose();
+    expect(seen).toStrictEqual([20]);
+  });
+  test("must not change views that return an object", () => {
+    const store = createStore();
+    const { seen, dispose } = collect(() => store.summary);
+    runInAction(
+      () => (store.rows = cast([{ id: 3, price: 1 }, store.rows[1]]))
+    );
+    dispose();
+    expect(seen).toStrictEqual([{ count: 2 }, { count: 2 }]);
+  });
+});

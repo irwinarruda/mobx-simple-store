@@ -5,11 +5,12 @@ import { isNode } from "@utils/isNode";
 import { isNullOrUndefined } from "@utils/isNullOrUndefined";
 import { mssError } from "@utils/mssError";
 import { safeAssign } from "@utils/safeAssign";
+import { view } from "@utils/view";
 import type { ApplyObservableParams } from "@utils-types/ApplyObservableParams";
 import type { Merge } from "@utils-types/Merge";
 import type { ParseJSON } from "@utils-types/ParseJSON";
 import type { ParseModel, ToModel } from "@utils-types/ParseModel";
-import { action, computed, flow, makeObservable, observable } from "mobx";
+import { action, flow, makeObservable, observable } from "mobx";
 import { MSSArray } from "./MSSArray";
 import { MSSConstant } from "./MSSConstant";
 import { MSSFrozen } from "./MSSFrozen";
@@ -149,7 +150,7 @@ export class MSSModel<
         // clears the option of an action with the same name.
         observableOptions[key] = false;
       } else {
-        observableOptions[key] = computed;
+        observableOptions[key] = view;
       }
     }
 
