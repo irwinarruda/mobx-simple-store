@@ -154,7 +154,7 @@ What a write does depends on what you give it:
 - **Plain JSON** updates the model that is already there, so whoever holds it sees the new values. A list keeps being the same list, with new models inside.
 - **A model or list from a store** is copied into a new one. That is why swapping works: `[list[0], list[1]] = [list[1], list[0]]`.
 - **A reordered or filtered list** assigned back to itself keeps the same models.
-- **The items a list already has**, in the same order, change nothing, so nothing is drawn again.
+- **The items a list already has**, in the same order, change nothing, so nothing is drawn again. This includes `types.frozen` objects edited in place: put a new object in the list instead.
 
 ### Views and actions
 
