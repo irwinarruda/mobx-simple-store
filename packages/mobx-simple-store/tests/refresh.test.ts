@@ -208,6 +208,34 @@ describe("refreshing a list with JSON", () => {
     store.load({});
     expect(store.rows.length).toBe(0);
   });
+  test("a list of models that comes as null or undefined must be empty", () => {
+    const List: any = types.array(Tag);
+    for (const nothing of [null, undefined]) {
+      expect(List.create(nothing).length).toBe(0);
+      const list = List.create([{ name: "a" }]);
+      runInAction(() => list.replace(nothing));
+      expect(list.length).toBe(0);
+    }
+  });
+  test("an empty object must empty the list of values of a row that stays", () => {
+    const Item = types.model({
+      id: types.number,
+      words: types.array(types.string),
+    });
+    const store = types
+      .model({ items: types.array(Item) })
+      .create({ items: [{ id: 1, words: ["a"] }] });
+    const [item] = store.items;
+    store.items = [{ id: 1, words: {} }] as any;
+    expect(store.items[0]).toBe(item);
+    expect(item.words.slice()).toStrictEqual([]);
+    store.items = [{ id: 1, words: new Set(["b"]) }] as any;
+    expect(item.words.slice()).toStrictEqual(["b"]);
+    expect(() => {
+      store.items = [{ id: 1, words: { message: "Unauthorized" } }] as any;
+    }).toThrow("at /items[0]/words: An object is not a list");
+    expect(item.words.slice()).toStrictEqual(["b"]);
+  });
   test("an id that repeats must never repeat a model", () => {
     const store = createStore({ id: 1, name: "a" }, { id: 2, name: "b" });
     const repeated = [

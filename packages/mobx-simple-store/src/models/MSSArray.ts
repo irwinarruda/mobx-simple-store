@@ -123,7 +123,7 @@ export class MSSArray<Child> {
     const old = list.slice();
     const rows = this.hasModelChild
       ? this.planRows(old, toItems(data), path, writes)
-      : [...data];
+      : toValues(data, path);
     const isSame =
       rows.length === old.length &&
       rows.every((row, index) => Object.is(row, old[index]));
@@ -205,8 +205,20 @@ export class MSSArray<Child> {
 }
 
 // Any object is read as a list of models, because some servers send `{}` for an empty
-// list. `Array.from` would also read the body of an error as an empty list. A list of
-// MobX 6 without proxies has no keys, so `Object.values` would lose its rows.
+// list. `Array.from` would also read the body of an error as an empty list. No data at
+// all, `null` or `undefined`, is an empty list too. A list of MobX 6 without proxies has no
+// keys, so `Object.values` would lose its rows.
 function toItems(data: any) {
-  return Object.values<any>(isObservableArray(data) ? data.slice() : data);
+  const list = data ?? [];
+  return Object.values<any>(isObservableArray(list) ? list.slice() : list);
+}
+
+// `{}` is also an empty list of values. With keys in it, it is not a list, and
+// `Array.from` would lose them.
+function toValues(data: any, currentPath: string) {
+  const values = Array.from<any>(data);
+  if (values.length === 0 && Object.keys(data).length > 0) {
+    mssError({ message: "An object is not a list", currentPath });
+  }
+  return values;
 }
