@@ -4,9 +4,9 @@ import type { Merge } from "@utils-types/Merge";
 
 type AnyModel = MSSModel<any, any, any>;
 
-// The composed model always uses the default toJS and _hydrate
+// The composed model always uses the default toJS
 type ComposeActions<A, B> = {
-  [K in keyof Merge<A, B> as Exclude<K, "toJS" | "_hydrate">]: Merge<A, B>[K];
+  [K in keyof Merge<A, B> as Exclude<K, "toJS">]: Merge<A, B>[K];
 };
 
 type Compose<Models> = Models extends [
@@ -33,9 +33,8 @@ export function compose(...models: AnyModel[]) {
     Object.assign(modelData.actions, actions);
     safeAssign(modelData.views, views);
   }
-  // A custom toJS or _hydrate only knows about its own model
+  // A custom toJS only knows about its own model
   delete modelData.actions.toJS;
-  delete modelData.actions._hydrate;
   return new MSSModel(
     modelData.observables,
     modelData.views,
