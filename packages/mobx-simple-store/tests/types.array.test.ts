@@ -1,5 +1,5 @@
 import { inspect } from "node:util";
-import { autorun, observable, runInAction } from "mobx";
+import { autorun, configure, observable, runInAction } from "mobx";
 
 import { types } from "../src";
 
@@ -293,7 +293,7 @@ describe("assigning a list the items it already has", () => {
     // MobX tells 0 and -0 apart too
     expect(countRuns(numbers, () => (store.numbers = [NaN, -0]))).toBe(1);
     expect(
-      countRuns(rows, () => (store.rows = [{ id: 1 }, { id: 2 }] as any))
+      countRuns(rows, () => (store.rows = [{ id: 1 }, { id: 3 }] as any))
     ).toBe(1);
   });
   test("must follow a list from outside the store and nothing else", () => {
@@ -320,5 +320,49 @@ describe("assigning a list the items it already has", () => {
     runInAction(() => source.push({ id: 2 }));
     dispose();
     expect(store.rows.map((row) => row.id)).toStrictEqual([1, 2]);
+  });
+});
+
+describe("types.array on MobX 6 without proxies", () => {
+  // MobX 7 has no such option and ignores it
+  beforeAll(() => configure({ useProxies: "never" } as object));
+  afterAll(() => configure({ useProxies: "always" } as object));
+
+  const Product = types.model({
+    id: types.number,
+    items: types.array(types.model({ n: types.number })),
+  });
+  const Shop = types.model({
+    products: types.array(Product),
+    draft: types.maybeNull(Product),
+  });
+  const products = [
+    { id: 1, items: [{ n: 1 }] },
+    { id: 2, items: [{ n: 2 }, { n: 3 }] },
+  ];
+
+  test("copying a model must copy its lists", () => {
+    const shop = Shop.create({ products });
+    shop.draft = shop.products[0];
+    expect(shop.draft).not.toBe(shop.products[0]);
+    expect(shop.draft.toJS!()).toStrictEqual(products[0]);
+  });
+  test("swapping two models must keep their lists", () => {
+    const shop = Shop.create({ products });
+    const [first, second] = shop.products.slice();
+    runInAction(() => {
+      shop.products[0] = second;
+      shop.products[1] = first;
+    });
+    expect(shop.products.toJS!()).toStrictEqual([products[1], products[0]]);
+  });
+  test("a list from another store or from MobX must keep its rows", () => {
+    const shop = Shop.create({ products: [] });
+    shop.products = Shop.create({ products }).products;
+    expect(shop.products.toJS!()).toStrictEqual(products);
+    shop.products = observable.array([products[1]]) as any;
+    expect(shop.products.toJS!()).toStrictEqual([products[1]]);
+    (shop.products as any).replace(observable.array(products));
+    expect(shop.products.toJS!()).toStrictEqual(products);
   });
 });
