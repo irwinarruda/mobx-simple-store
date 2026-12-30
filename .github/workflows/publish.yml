@@ -4,30 +4,52 @@ on:
   release:
     types: [published]
 
+# npm trusts this file, so there is no token: it knows the package, the repository and the
+# name of this file. The settings are on npmjs.com, in the package, "Trusted publishing".
+permissions:
+  contents: read
+  id-token: write
+
 jobs:
-  publish-gpr:
+  publish:
     name: Publish to NPM
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+
     steps:
       - name: Checkout code
-        uses: actions/checkout@v2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: The tag must be the version of the package
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version=$(node -p "require('./packages/mobx-simple-store/package.json').version")
+          if [ "${TAG#v}" != "$version" ]; then
+            echo "::error::The tag is $TAG and the package has version $version"
+            exit 1
+          fi
+
       - name: Install Node.js
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          registry-url: https://registry.npmjs.org
           node-version: 24
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v2
-        with:
-          version: 9.0.6
-          run_install: false
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      # Node comes with corepack, which installs the pnpm that package.json asks for
       - name: Install packages
-        run: pnpm install
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+
       - name: Test package
         run: pnpm test
+
       - name: Build package
         run: pnpm build
-      - name: Publish to pnpm
+
+      - name: Publish to npm
         run: pnpm deploy_package
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}

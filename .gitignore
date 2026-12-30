@@ -26,3 +26,6 @@ dist-ssr
 coverage
 quality-report
 main-report
+
+# Made from the README of the repository when the package is packed
+packages/mobx-simple-store/README.md

@@ -135,7 +135,7 @@ const car = Car.create({ name: "Fusca", price: 9000, tags: ["blue"] });
 car.toJS(); // back to plain JSON
 ```
 
-Every model and list has `toJS`. TypeScript only asks for a `!` where you can also assign plain JSON: on a list, as in `garage.cars.toJS!()`, and on a model without views or actions that is inside another one or typed as a `ParseModel`.
+Every model and list has `toJS`. Inside an `observer` or a reaction it is reactive: it runs again when any value in it changes. TypeScript only asks for a `!` where you can also assign plain JSON: on a list, as in `garage.cars.toJS!()`, and on a model without views or actions that is inside another one or typed as a `ParseModel`.
 
 | Type | What it holds |
 | --- | --- |
@@ -191,6 +191,7 @@ selected.price; // 12, and it is now shop.products[1]
 This also means that a refresh writes over a row that somebody holds:
 
 - **Every component that reads a row must be an `observer`**, not only the one that draws the list. The row is still the same object, so a component that is not one keeps the old values, and `useMemo(…, [row])` does not run again.
+- **A table or virtual list that takes plain rows** needs `shop.products.toJS!()`. In an `observer` it follows the values inside the rows, and `shop.products.slice()` does not.
 - **A form that edits the row itself** loses what the user typed. Let it edit a copy: assigning `selected` to a property like `draft: types.maybeNull(Product)` makes one.
 - **To undo a write or compare with it**, save `shop.products.toJS!()` before it. The models you saved with `slice()` are the ones that change.
 
@@ -320,7 +321,7 @@ Both libraries run the same stores, the same data and the same tasks, and a chec
 
 <!-- benchmark:environment -->
 
-Measured on 2026-12-30 with mobx-simple-store 1.7.0, mobx-state-tree 9.0.5, MobX 7.1.9, TypeScript 6.0.3 and Node 24.24.0, on a 2-core Neoverse-N1 (linux arm64).
+Measured on 2026-12-30 with mobx-simple-store 2.0.0, mobx-state-tree 9.0.5, MobX 7.1.9, TypeScript 6.0.3 and Node 24.24.0, on a 2-core Neoverse-N1 (linux arm64).
 
 <!-- /benchmark:environment -->
 
@@ -530,7 +531,6 @@ pnpm bench
 - **No snapshots, patches, middleware, lifecycle hooks or access to the parent**, so undo and time travel are yours to build.
 - **Actions lose `this` when you pull them out.** `const { setPrice } = car` breaks; call `car.setPrice()`.
 - **State is not protected.** You can change it outside an action. MobX only warns in development, and only while something observes the value.
-- **`toJS` is not reactive.** It is an action, so `autorun(() => store.toJS())` runs only once. `JSON.stringify(store)` is reactive and exports the same data.
 - **`types.frozen` values are shared, not copied.** What `toJS` exports, and a copy of a model, hold the same object as the store, so edits inside it show up in all of them, without updating the screen. A `Map` or `Set` in it becomes `{}` in `JSON.stringify`, so turn it into an array before you save it.
 - **Small project.** One maintainer and a small community.
 

@@ -22,7 +22,7 @@
     "build": "pnpm mss build",
     "gates": "pnpm test && pnpm build && node scripts/gates/check-gates.ts",
     "bench": "pnpm build && pnpm -C packages/benchmark bench && pnpm -C packages/benchmark report",
-    "deploy_package": "pnpm publish packages/mobx-simple-store --no-git-checks"
+    "deploy_package": "npm publish ./packages/mobx-simple-store"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",

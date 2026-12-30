@@ -1,11 +1,12 @@
 import {
+  action,
   autorun,
-  isAction,
   toJS as mobxToJS,
   remove,
   runInAction,
   set,
   spy,
+  untracked,
 } from "mobx";
 
 import { types } from "../src";
@@ -275,7 +276,6 @@ describe("toJS of a whole tree", () => {
     stop();
     // The table, its rows and the tags of three rows, but not three rows and six tags
     expect(actions).toStrictEqual(Array(5).fill("toJS"));
-    expect(isAction(table.toJS)).toBe(true);
     expect(table.rows[0].toJS).toBe(table.first.toJS);
   });
   test("must have the keys in the order of the model", () => {
@@ -321,16 +321,38 @@ describe("toJS of a whole tree", () => {
       2, 4, 6,
     ]);
   });
-  test("must not be reactive, and a list must only react to its own changes", () => {
+  test("must be reactive, in a model and in a list", () => {
     const table = createTable();
     const args = { includeViews: true };
     const setPrice = () => table.rows[0].price++;
+    const setTag = () => (table.rows[0].tag.name += "!");
     const addRow = () => table.rows.push(createRow(4));
-    expect(countRuns(() => table.toJS(args), setPrice)).toBe(1);
-    expect(countRuns(() => table.toJS(args), addRow)).toBe(1);
-    expect(countRuns(() => table.rows.toJS(args), setPrice)).toBe(1);
-    expect(countRuns(() => table.rows.toJS(args), addRow)).toBe(2);
-    expect(countRuns(() => JSON.stringify(table), setPrice)).toBe(2);
+    for (const write of [setPrice, setTag, addRow]) {
+      expect(countRuns(() => table.toJS(args), write)).toBe(2);
+      expect(countRuns(() => table.rows.toJS(args), write)).toBe(2);
+      expect(countRuns(() => JSON.stringify(table), write)).toBe(2);
+      expect(countRuns(() => untracked(() => table.toJS()), write)).toBe(1);
+      expect(countRuns(() => action(() => table.toJS())(), write)).toBe(1);
+    }
+  });
+  test("must show a refresh that keeps the rows", () => {
+    const table = createTable();
+    const seen: any[] = [];
+    const show = (read: () => any) => autorun(() => seen.push(read()));
+    const stops = [
+      show(() => table.toJS().rows[0].price),
+      show(() => table.rows.toJS()[0].price),
+      show(() => table.rows.map((row: any) => row.toJS())[0].price),
+    ];
+    const [row] = table.rows;
+    runInAction(() => {
+      table.rows = [{ ...createRow(1), price: 50 }, createRow(2)];
+    });
+    for (const stop of stops) {
+      stop();
+    }
+    expect(table.rows[0]).toBe(row);
+    expect(seen).toStrictEqual([1, 1, 1, 50, 50, 50]);
   });
   test("must call a custom toJS inside other models and lists", () => {
     const Custom = types.model({ n: types.number }).actions({
@@ -373,7 +395,7 @@ describe("toJS of a whole tree", () => {
     expect(store.toJS()).toStrictEqual({ one: json, list: [json] });
     expect(base.toJS!.call({ name: "plain" })).toStrictEqual({ name: "plain" });
   });
-  test("a custom toJS that is a view must stay reactive in a list", () => {
+  test("a custom toJS that is a view must be reactive", () => {
     const Custom = types.model({ n: types.number }).views({
       toJS(): any {
         return this.n;
@@ -384,7 +406,7 @@ describe("toJS of a whole tree", () => {
       .create({ list: [{ n: 1 }] }) as any;
     const write = () => store.list[0].n++;
     expect(countRuns(() => store.list.toJS(), write)).toBe(2);
-    expect(countRuns(() => store.toJS(), write)).toBe(1);
+    expect(countRuns(() => store.toJS(), write)).toBe(2);
     expect(store.toJS()).toStrictEqual({ list: [3] });
   });
   test("must call a toJS that a test replaced in one object", () => {
