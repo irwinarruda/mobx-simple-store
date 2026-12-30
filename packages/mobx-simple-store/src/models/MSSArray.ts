@@ -11,6 +11,7 @@ import {
   intercept,
   isObservableArray,
   observable,
+  untracked,
 } from "mobx";
 import { MSSModel } from "./MSSModel";
 import { MSSOptional } from "./MSSOptional";
@@ -117,6 +118,12 @@ export class MSSArray<Child> {
   };
 
   public update(list: IObservableArray, data: any, path: string) {
+    // MobX notifies about every `replace`, even when nothing changes. `data` is read here,
+    // outside of any action, so a reaction that copies a list from elsewhere follows it.
+    const current = untracked(() => list.slice());
+    if (hasSameItems(current, data)) {
+      return;
+    }
     if (!this.hasModelChild) {
       list.replace(data);
       return;
@@ -133,10 +140,7 @@ export class MSSArray<Child> {
     const rows = this.hasModelChild
       ? this.planRows(old, toItems(data), path, writes)
       : toValues(data, path);
-    const isSame =
-      rows.length === old.length &&
-      rows.every((row, index) => Object.is(row, old[index]));
-    if (!isSame) {
+    if (!hasSameItems(old, rows)) {
       writes.push({ type: this, node: list, value: rows });
     }
   }
@@ -218,6 +222,13 @@ export class MSSArray<Child> {
   public static isArray(value: any) {
     return value instanceof MSSArray;
   }
+}
+
+function hasSameItems(items: any[], data: any) {
+  return (
+    items.length === data.length &&
+    items.every((item, index) => Object.is(item, data[index]))
+  );
 }
 
 // Any object is read as a list of models, because some servers send `{}` for an empty
