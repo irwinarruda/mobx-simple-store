@@ -9,6 +9,7 @@ import {
   type IArrayWillSplice,
   type IObservableArray,
   intercept,
+  isObservableArray,
   observable,
 } from "mobx";
 import { MSSModel } from "./MSSModel";
@@ -204,7 +205,8 @@ export class MSSArray<Child> {
 }
 
 // Any object is read as a list of models, because some servers send `{}` for an empty
-// list. `Array.from` would also read the body of an error as an empty list.
+// list. `Array.from` would also read the body of an error as an empty list. A list of
+// MobX 6 without proxies has no keys, so `Object.values` would lose its rows.
 function toItems(data: any) {
-  return Object.values<any>(data);
+  return Object.values<any>(isObservableArray(data) ? data.slice() : data);
 }

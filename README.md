@@ -170,10 +170,16 @@ selected.price; // 12, and it is now shop.products[1]
 
 This also means that a refresh writes over a row that somebody holds:
 
+- **Every component that reads a row must be an `observer`**, not only the one that draws the list. The row is still the same object, so a component that is not one keeps the old values, and `useMemo(…, [row])` does not run again.
 - **A form that edits the row itself** loses what the user typed. Let it edit a copy: assigning `selected` to a property like `draft: types.maybeNull(Product)` makes one.
 - **To undo a write or compare with it**, save `shop.products.toJS!()` before it. The models you saved with `slice()` are the ones that change.
 
 Only an assignment matches rows. `push`, `splice` and the other methods of the list always create new models from JSON.
+
+Two things to know about the data:
+
+- **Ids should be unique within a list.** The list always ends with the right data, but when an `id` repeats, a row that somebody holds can receive the values of another one.
+- **An object from JSON is always a new object**, even with the same content. So what reads one in a `types.frozen` runs again on every refresh, and one in a `types.constant` makes a new row each time.
 
 ### Views and actions
 
