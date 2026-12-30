@@ -12,4 +12,8 @@ export interface ObservableArray<T, JSON = T, JSONWithViews = JSON>
     deleteCount?: number | undefined,
     ...value: JSON[]
   ): T[];
+  // MobX adds these to every list. They are optional for the same reason as `toJS`.
+  clear?(): T[];
+  remove?(item: T): boolean;
+  replace?(items: JSON[]): T[];
 }
