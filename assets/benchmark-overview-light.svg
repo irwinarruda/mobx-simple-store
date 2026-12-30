@@ -6,30 +6,30 @@
 <text x="268" y="14" fill="#21272D" font-size="13" font-weight="400" text-anchor="start">mobx-state-tree</text>
 <text x="0" y="58" fill="#21272D" font-size="15" font-weight="600" text-anchor="start">Bundle size</text>
 <text x="0" y="77" fill="#59636E" font-size="12" font-weight="400" text-anchor="start">What a typical store imports, gzip, without MobX</text>
-<path d="M0 89H35.92164197967747Q39.92164197967747 89 39.92164197967747 93V103Q39.92164197967747 107 35.92164197967747 107H0Z" fill="#2E9E44"/>
-<text x="47.92164197967747" y="103" fill="#21272D" font-size="13" font-weight="600" text-anchor="start">2.4 kB</text>
+<path d="M0 89H76.61068702290076Q80.61068702290076 89 80.61068702290076 93V103Q80.61068702290076 107 76.61068702290076 107H0Z" fill="#2E9E44"/>
+<text x="88.61068702290076" y="103" fill="#21272D" font-size="13" font-weight="600" text-anchor="start">4.8 kB</text>
 <path d="M0 113H326Q330 113 330 117V127Q330 131 326 131H0Z" fill="#8B6FD6"/>
 <text x="338" y="127" fill="#21272D" font-size="13" font-weight="600" text-anchor="start">19.8 kB</text>
 <line x1="0" y1="86" x2="0" y2="134" stroke="#D1D9E0"/>
 <text x="480" y="58" fill="#21272D" font-size="15" font-weight="600" text-anchor="start">Memory</text>
 <text x="480" y="77" fill="#59636E" font-size="12" font-weight="400" text-anchor="start">10,000 rows, after they are read</text>
-<path d="M480 89H676.4843883069012Q680.4843883069012 89 680.4843883069012 93V103Q680.4843883069012 107 676.4843883069012 107H480Z" fill="#2E9E44"/>
-<text x="688.4843883069012" y="103" fill="#21272D" font-size="13" font-weight="600" text-anchor="start">44.8 MB</text>
+<path d="M480 89H513.4837260461478Q517.4837260461478 89 517.4837260461478 93V103Q517.4837260461478 107 513.4837260461478 107H480Z" fill="#2E9E44"/>
+<text x="525.4837260461478" y="103" fill="#21272D" font-size="13" font-weight="600" text-anchor="start">8.4 MB</text>
 <path d="M480 113H806Q810 113 810 117V127Q810 131 806 131H480Z" fill="#8B6FD6"/>
-<text x="818" y="127" fill="#21272D" font-size="13" font-weight="600" text-anchor="start">73.7 MB</text>
+<text x="818" y="127" fill="#21272D" font-size="13" font-weight="600" text-anchor="start">73.6 MB</text>
 <line x1="480" y1="86" x2="480" y2="134" stroke="#D1D9E0"/>
 <text x="0" y="190" fill="#21272D" font-size="15" font-weight="600" text-anchor="start">Create</text>
 <text x="0" y="209" fill="#59636E" font-size="12" font-weight="400" text-anchor="start">10,000 rows from JSON, and read them</text>
-<path d="M0 221H112.98412698412697Q116.98412698412697 221 116.98412698412697 225V235Q116.98412698412697 239 112.98412698412697 239H0Z" fill="#2E9E44"/>
-<text x="124.98412698412697" y="235" fill="#21272D" font-size="13" font-weight="600" text-anchor="start">212 ms</text>
+<path d="M0 221H14.147967782711568Q18.147967782711568 221 18.147967782711568 225V235Q18.147967782711568 239 14.147967782711568 239H0Z" fill="#2E9E44"/>
+<text x="26.147967782711568" y="235" fill="#21272D" font-size="13" font-weight="600" text-anchor="start">34 ms</text>
 <path d="M0 245H326Q330 245 330 249V259Q330 263 326 263H0Z" fill="#8B6FD6"/>
-<text x="338" y="259" fill="#21272D" font-size="13" font-weight="600" text-anchor="start">599 ms</text>
+<text x="338" y="259" fill="#21272D" font-size="13" font-weight="600" text-anchor="start">617 ms</text>
 <line x1="0" y1="218" x2="0" y2="266" stroke="#D1D9E0"/>
 <text x="480" y="190" fill="#21272D" font-size="15" font-weight="600" text-anchor="start">Redraws after a refresh</text>
 <text x="480" y="209" fill="#59636E" font-size="12" font-weight="400" text-anchor="start">10,000 rows from a server, 100 of them changed</text>
 <path d="M480 221H806Q810 221 810 225V235Q810 239 806 239H480Z" fill="#2E9E44"/>
-<text x="818" y="235" fill="#21272D" font-size="13" font-weight="600" text-anchor="start">10,000</text>
-<path d="M480 245H480Q483.3 245 483.3 248.3V259.7Q483.3 263 480 263H480Z" fill="#8B6FD6"/>
-<text x="491.3" y="259" fill="#21272D" font-size="13" font-weight="600" text-anchor="start">100</text>
+<text x="818" y="235" fill="#21272D" font-size="13" font-weight="600" text-anchor="start">100</text>
+<path d="M480 245H806Q810 245 810 249V259Q810 263 806 263H480Z" fill="#8B6FD6"/>
+<text x="818" y="259" fill="#21272D" font-size="13" font-weight="600" text-anchor="start">100</text>
 <line x1="480" y1="218" x2="480" y2="266" stroke="#D1D9E0"/>
 </svg>
