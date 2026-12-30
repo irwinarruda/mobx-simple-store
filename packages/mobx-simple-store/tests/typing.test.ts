@@ -53,6 +53,28 @@ describe("actions and views", () => {
       },
     });
   });
+  test("a getter can give `this` to a function that takes a store", () => {
+    const Car = types.model({ name: types.string }).views({
+      get upper() {
+        return this.name.toUpperCase();
+      },
+    });
+    const getTitle = (car: ParseModel<typeof Car>) => `Car ${car.upper}`;
+    const getSize = (store: { toJS?: () => any }) =>
+      Object.keys(store.toJS!()).length;
+    const car = Car.views({
+      get title() {
+        return getTitle(this);
+      },
+      get size() {
+        return getSize(this);
+      },
+    }).create({ name: "Fusca" });
+    expect(car.title).toBe("Car FUSCA");
+    expect(car.size).toBe(1);
+    expectType<Equal<typeof car.title, string>>();
+    expectType<Equal<typeof car.size, number>>();
+  });
   test("models created from the same base must not change each other", () => {
     const Base = types.model({ n: types.number });
     const A = Base.actions({
@@ -181,6 +203,23 @@ describe("actions and views", () => {
     // @ts-expect-error
     expect(json.toUpperCase).toBe(undefined);
   });
+  test("a custom toJS must keep its own type", async () => {
+    const Model = types.model({ n: types.number });
+    const store = Model.actions({
+      toJS() {
+        return "custom";
+      },
+    }).create({ n: 1 });
+    expectType<Equal<ReturnType<typeof store.toJS>, "custom">>();
+    expect(store.toJS()).toBe("custom");
+    const loader = Model.actions({
+      *toJS() {
+        return yield* toGenerator(Promise.resolve("later"));
+      },
+    }).create({ n: 1 });
+    expectType<Equal<ReturnType<typeof loader.toJS>, Promise<string>>>();
+    expect(await loader.toJS()).toBe("later");
+  });
   test("a model inside types.optional and types.maybeNull must work", () => {
     const Child = types.model({ n: types.number }).actions({
       set(n: number) {
@@ -255,5 +294,39 @@ describe("types.array arguments", () => {
     store.items[0].select();
     expectType<Equal<(typeof json.items)[number]["id"], number>>();
     expect(store.items[0].id).toBe(1);
+  });
+  test("ParseJSON must be plain JSON, with `?` in what can be missing", () => {
+    const Child = types.model({
+      id: types.number,
+      any: types.frozen<any>(),
+      note: types.maybeNull(types.string),
+    });
+    const Parent = types
+      .model({ child: Child, list: types.optional(types.array(Child)) })
+      .views({
+        get count() {
+          return this.list?.length;
+        },
+      });
+    type ChildJSON = { id: number; any: any; note?: string | null };
+    type ParentJSON = { child: ChildJSON; list?: ChildJSON[] };
+    expectType<Equal<ParseJSON<typeof Parent>, ParentJSON>>();
+    expectType<
+      Equal<ParseJSON<typeof Parent, true>["count"], number | undefined>
+    >();
+    const json: ParentJSON = { child: { id: 1, any: 2 } };
+    expect(Parent.create(json).child.id).toBe(1);
+  });
+  test("a property written as a getter must be writable", () => {
+    const Tagged = types.model({
+      get tags() {
+        return types.array(types.string);
+      },
+    });
+    const json: ParseJSON<typeof Tagged> = { tags: [] };
+    json.tags = ["a"];
+    const store = Tagged.create(json);
+    store.tags = ["b"];
+    expect(store.toJS!()).toStrictEqual({ tags: ["b"] });
   });
 });
