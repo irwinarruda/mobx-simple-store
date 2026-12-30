@@ -100,12 +100,18 @@ export class MSSModel<
     );
   }
 
+  // `[object]` only changes the order in which TypeScript works. It accepts the block
+  // without reading its getters while `this` is still unknown, or all of them would be
+  // `any` as soon as another function of the block uses `this`.
   public views<T extends object>(
-    viewsList: T & ThisType<ToModel<Observables, Merge<Views, T>, Actions>>
-  ) {
-    return new MSSModel<Observables, Merge<Views, T>, Actions>(
+    ...viewsList:
+      | [T & ThisType<ToModel<Observables, Merge<Views, T>, Actions>>]
+      | [object]
+  ): MSSModel<Observables, Merge<Views, T>, Actions>;
+  public views(viewsList: object): MSSModel<Observables, any, Actions> {
+    return new MSSModel(
       this.currentObservables,
-      safeAssign({}, this.currentViews, viewsList) as any,
+      safeAssign({}, this.currentViews, viewsList),
       this.userActions
     );
   }
