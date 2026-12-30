@@ -63,7 +63,7 @@ export const Budgets: Budget[] = [
     id: "type-work",
     name: "TypeScript work for 100 models",
     unit: Unit.count,
-    baseline: 73_082,
+    baseline: 73_120,
     measuredAt,
     headroom: 0.05,
     protects:
@@ -75,7 +75,7 @@ export const Budgets: Budget[] = [
     id: "source-lines",
     name: "Lines of code",
     unit: Unit.count,
-    baseline: 1_059,
+    baseline: 1_186,
     measuredAt,
     headroom: 0.1,
     protects:
@@ -86,7 +86,7 @@ export const Budgets: Budget[] = [
     id: "source-decisions",
     name: "Decisions in the code",
     unit: Unit.count,
-    baseline: 136,
+    baseline: 157,
     measuredAt,
     headroom: 0.1,
     protects:

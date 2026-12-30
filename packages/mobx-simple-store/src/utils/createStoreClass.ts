@@ -1,6 +1,5 @@
-import { $mobx, action, flow } from "mobx";
+import { $mobx, action } from "mobx";
 import { createAdministration } from "./createAdministration";
-import { isGenerator } from "./isGenerator";
 import { Hidden } from "./isNode";
 import { mssError } from "./mssError";
 import {
@@ -98,7 +97,8 @@ function addActions(
 ) {
   for (const [name, run] of Object.entries(actions)) {
     validateFunction(name, run);
-    const value = isGenerator(run) ? flow(run) : action(name, run);
+    // An async action is an action already, and every model that has it shares it
+    const value = run.isMobXFlow ? run : action(name, run);
     // A function can be replaced, as tests do. But when a property has the same name, the
     // write can be JSON for that property, and it must not take the place of the action.
     functions[name] = {

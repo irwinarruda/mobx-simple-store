@@ -1,4 +1,6 @@
+import { asyncAction } from "@utils/asyncAction";
 import { createStoreClass } from "@utils/createStoreClass";
+import { isGenerator } from "@utils/isGenerator";
 import { isNode } from "@utils/isNode";
 import { mssError } from "@utils/mssError";
 import { safeAssign } from "@utils/safeAssign";
@@ -37,10 +39,17 @@ export class MSSModel<
   public actions<T extends object>(
     actionsList: T & ThisType<ToModel<Observables, Views, Merge<Actions, T>>>
   ) {
+    // Generators are wrapped here, once, so that every store of the model shares them
+    const actions: any = { ...this.currentActions, ...actionsList };
+    for (const name of Object.keys(actions)) {
+      if (isGenerator(actions[name])) {
+        actions[name] = asyncAction(name, actions[name]);
+      }
+    }
     return new MSSModel<Observables, Views, Merge<Actions, T>>(
       this.currentObservables,
       this.currentViews,
-      { ...this.currentActions, ...actionsList } as any
+      actions
     );
   }
 

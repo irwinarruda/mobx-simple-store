@@ -11,6 +11,7 @@ import {
   intercept,
   isObservableArray,
   observable,
+  untracked,
 } from "mobx";
 import { MSSModel } from "./MSSModel";
 import { MSSOptional } from "./MSSOptional";
@@ -86,11 +87,11 @@ export class MSSArray<Child> {
       if (!finishedRows.delete(change.added)) {
         // Models that the same write removes are only being moved (sort, filter...),
         // so they are kept. Anything else is treated as data and becomes a new model.
-        const removed = new Set(
+        const takeModel = createTakeModel(
           object.slice(index, index + change.removedCount)
         );
         change.added = toItems(change.added).map((item, offset) =>
-          removed.delete(item)
+          isNode(item) && takeModel(item)
             ? item
             : this.createRow(item, joinPaths(currentPath, index + offset))
         );
@@ -117,6 +118,12 @@ export class MSSArray<Child> {
   };
 
   public update(list: IObservableArray, data: any, path: string) {
+    // MobX notifies about every `replace`, even when nothing changes. `data` is read here,
+    // outside of any action, so a reaction that copies a list from elsewhere follows it.
+    const current = untracked(() => list.slice());
+    if (hasSameItems(current, data)) {
+      return;
+    }
     if (!this.hasModelChild) {
       list.replace(data);
       return;
@@ -133,10 +140,7 @@ export class MSSArray<Child> {
     const rows = this.hasModelChild
       ? this.planRows(old, toItems(data), path, writes)
       : toValues(data, path);
-    const isSame =
-      rows.length === old.length &&
-      rows.every((row, index) => Object.is(row, old[index]));
-    if (!isSame) {
+    if (!hasSameItems(old, rows)) {
       writes.push({ type: this, node: list, value: rows });
     }
   }
@@ -149,8 +153,9 @@ export class MSSArray<Child> {
   // Rows of the list that come back as they are stay, new data updates the row that it is
   // about, and anything else becomes a new row
   private planRows(old: any[], items: any[], path: string, writes: Write[]) {
-    const unused = new Set(old);
-    const isMoved = items.map((item) => isNode(item) && unused.delete(item));
+    const takeModel = createTakeModel(old.slice());
+    // Before anything else, so that no data updates a row that comes back as it is
+    const isMoved = items.map((item) => isNode(item) && takeModel(item));
     const findRow = this.createRowFinder(old);
     return items.map((item, index) => {
       if (isMoved[index]) {
@@ -158,8 +163,7 @@ export class MSSArray<Child> {
       }
       const itemPath = joinPaths(path, index);
       const row = findRow(item, index);
-      if (unused.has(row) && this.canUpdate(row, item)) {
-        unused.delete(row);
+      if (this.canUpdate(row, item) && takeModel(row)) {
         this.model.plan(row, item, itemPath, writes);
         return row;
       }
@@ -220,6 +224,13 @@ export class MSSArray<Child> {
   }
 }
 
+function hasSameItems(items: any[], data: any) {
+  return (
+    items.length === data.length &&
+    items.every((item, index) => Object.is(item, data[index]))
+  );
+}
+
 // Any object is read as a list of models, because some servers send `{}` for an empty
 // list. `Array.from` would also read the body of an error as an empty list. No data at
 // all, `null` or `undefined`, is an empty list too. A list of MobX 6 without proxies has no
@@ -237,4 +248,22 @@ function toValues(data: any, currentPath: string) {
     mssError({ message: "An object is not a list", currentPath });
   }
   return values;
+}
+
+// The function it returns finds a model in `models`, once for each place it has there.
+// Most writes keep the order (filter, remove), so it looks ahead of the last one it found.
+// Filling a Set is slow in a large list, so only a model that moved back needs it (sort).
+function createTakeModel(models: any[]) {
+  let next = 0;
+  let others: Set<any> | undefined;
+  return (item: any) => {
+    const index = others ? -1 : models.indexOf(item, next);
+    if (index < 0) {
+      others ??= new Set(models);
+      return others.delete(item);
+    }
+    models[index] = undefined;
+    next = index + 1;
+    return true;
+  };
 }

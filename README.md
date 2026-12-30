@@ -173,6 +173,7 @@ What a write does depends on what you give it:
 - **Plain JSON** updates the model that is already there, so whoever holds it sees the new values. A list keeps being the same list, and its rows are matched by their `id`, as described below.
 - **A model or list from a store** is copied into a new one. That is why swapping works: `[list[0], list[1]] = [list[1], list[0]]`.
 - **A reordered or filtered list** assigned back to itself keeps the same models.
+- **The items a list already has**, in the same order, change nothing, so nothing is drawn again. This includes `types.frozen` objects edited in place: put a new object in the list instead.
 
 When you assign JSON to a list, a row whose `id` is already there is updated in place, wherever it moved to, and only what changed is written. So a refresh draws again only the rows that changed. The `id` is any property with that name, except a view. A row without one, or with a `null` one, is kept only if the data in its place is equal, and becomes a new model otherwise. So does a row with a `types.constant` that changed.
 
