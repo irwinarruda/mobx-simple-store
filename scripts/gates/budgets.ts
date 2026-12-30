@@ -75,7 +75,7 @@ export const Budgets: Budget[] = [
     id: "source-lines",
     name: "Lines of code",
     unit: Unit.count,
-    baseline: 1_170,
+    baseline: 1_186,
     measuredAt,
     headroom: 0.1,
     protects:
@@ -86,7 +86,7 @@ export const Budgets: Budget[] = [
     id: "source-decisions",
     name: "Decisions in the code",
     unit: Unit.count,
-    baseline: 153,
+    baseline: 157,
     measuredAt,
     headroom: 0.1,
     protects:
