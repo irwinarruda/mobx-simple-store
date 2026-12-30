@@ -331,7 +331,7 @@ Of 26 tasks, MSS is faster in **23** and MST in **3**.
 <!-- /benchmark:summary -->
 
 - **MSS is usually 5 to 40 times faster.** Sorting, filtering and replacing large lists is where MST falls even further behind.
-- **MST is a little faster** at exporting JSON after a small change.
+- **Exporting JSON goes both ways.** For a flat list of 10,000 rows, MSS is faster when every row changed. After one change the two are close, and MST can be ahead. When nothing changed, only a little did in nested data, or nothing has read the store yet, MST is far faster, because it reuses the JSON of every part that is still the same.
 - **Both redraw only what changed.** After a refresh where 100 of 10,000 rows changed, a UI draws 100 rows again. On a screen, that can matter more than everything else here.
 - **MSS uses about nine times less memory** for a list you read, and about three times less for one you never read.
 - **MSS also beats MobX by hand** in most tasks. For each object, `makeObservable` also makes an administration with a map of its observables. MSS keeps only the observables, and makes the rest when you give the object to a MobX function.
@@ -349,7 +349,7 @@ Each line to the right is ten times faster than the one before. The thin line on
 
 You can avoid much of this in MST: clear the list before you assign different rows, and sort in a view instead of reordering the stored list.
 
-**Where MST is ahead.** It keeps the JSON it exported and reuses every part that is still valid. MSS exports everything again each time.
+**Where MST is ahead.** It keeps the JSON it exported and reuses every part that is still valid. MSS builds all of the JSON again each time, and each result is yours to edit, except `types.frozen` values, which are the same objects as in the store.
 
 <details>
 <summary><strong>Every time, with its 95% range</strong></summary>

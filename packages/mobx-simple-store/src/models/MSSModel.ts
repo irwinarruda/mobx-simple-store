@@ -1,7 +1,6 @@
 import { asyncAction } from "@utils/asyncAction";
 import { createStoreClass } from "@utils/createStoreClass";
 import { isGenerator } from "@utils/isGenerator";
-import { isNode } from "@utils/isNode";
 import { mssError } from "@utils/mssError";
 import { safeAssign } from "@utils/safeAssign";
 import {
@@ -83,11 +82,11 @@ export class MSSModel<
       ([name, type], index) =>
         createProperty(name, type, FirstObservable + index)
     );
-    const names = this.properties.map(({ name }) => name);
-    return createStoreClass(this.properties, this.currentViews, {
-      toJS: createToJS(names, Object.keys(this.currentViews)),
-      ...this.currentActions,
-    });
+    return createStoreClass(
+      this.properties,
+      this.currentViews,
+      this.currentActions
+    );
   }
 
   // Writes data over one model. There has to be a store already, so the properties exist.
@@ -163,23 +162,4 @@ function createProperty(name: string, type: any, index: number) {
   // A frozen value is replaced as a whole, so MobX does not look inside it
   const deep = !MSSFrozen.isFrozen(type);
   return new ValueProperty(name, isOptional, index, { name, deep });
-}
-
-function createToJS(names: string[], viewNames: string[]) {
-  return function toJS(this: any, args?: { includeViews?: boolean }) {
-    const data: any = {};
-    for (const name of names) {
-      const value = this[name];
-      data[name] = isNode(value) ? value.toJS(args) : value;
-    }
-    if (args?.includeViews) {
-      for (const name of viewNames) {
-        const value = this[name];
-        if (typeof value !== "function") {
-          data[name] = value;
-        }
-      }
-    }
-    return data;
-  };
 }

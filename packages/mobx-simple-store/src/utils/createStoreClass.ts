@@ -1,5 +1,6 @@
 import { $mobx, action } from "mobx";
 import { createAdministration } from "./createAdministration";
+import { createModelExport, Export } from "./exportStore";
 import { Hidden } from "./isNode";
 import { mssError } from "./mssError";
 import {
@@ -24,7 +25,15 @@ export function createStoreClass(
   // They are configurable, so that `safeAssign` can put something else over a copied one.
   const functions: PropertyDescriptorMap = Object.create(null);
   const hiddenAccessors: PropertyDescriptorMap = Object.create(null);
-  addActions(functions, actions, new Set(properties.map(({ name }) => name)));
+  const names = properties.map(({ name }) => name);
+  // The default, which is an action already. A custom one takes its place.
+  const modelExport = createModelExport(names, Object.keys(views));
+  functions.toJS = {
+    configurable: true,
+    value: modelExport.toJS,
+    writable: !names.includes("toJS"),
+  };
+  addActions(functions, actions, names);
   const firstView = FirstObservable + properties.length;
   const viewProperties = addViews(functions, views, firstView);
   for (const view of viewProperties) {
@@ -84,6 +93,7 @@ export function createStoreClass(
     constructor: { value: Object, writable: true },
     // Each store object has its own. A clone made by another library finds this one.
     [Hidden]: { value: null },
+    [Export]: { value: modelExport },
     ...functions,
     ...hiddenAccessors,
   });
@@ -93,7 +103,7 @@ export function createStoreClass(
 function addActions(
   functions: PropertyDescriptorMap,
   actions: object,
-  propertyNames: Set<string>
+  propertyNames: string[]
 ) {
   for (const [name, run] of Object.entries(actions)) {
     validateFunction(name, run);
@@ -104,7 +114,7 @@ function addActions(
     functions[name] = {
       configurable: true,
       value,
-      writable: !propertyNames.has(name),
+      writable: !propertyNames.includes(name),
     };
   }
 }

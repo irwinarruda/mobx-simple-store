@@ -1,3 +1,4 @@
+import { modelsToJS, valuesToJS } from "@utils/exportStore";
 import { isEqual } from "@utils/isEqual";
 import { isNode } from "@utils/isNode";
 import { isNullOrUndefined } from "@utils/isNullOrUndefined";
@@ -21,15 +22,6 @@ const Path = Symbol("path");
 
 // Arrays of finished models, which a list stores as they are
 const finishedRows = new WeakSet<any[]>();
-
-// The `toJS` of every list, so one more list costs only its data
-function valuesToJS(this: any[]) {
-  return this.slice();
-}
-
-function modelsToJS(this: any[], args?: { includeViews?: boolean }) {
-  return this.map((item) => (isNullOrUndefined(item) ? item : item.toJS(args)));
-}
 
 export class MSSArray<Child> {
   public child: Child;

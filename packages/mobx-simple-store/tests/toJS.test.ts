@@ -1,4 +1,12 @@
-import { autorun, toJS as mobxToJS, runInAction } from "mobx";
+import {
+  autorun,
+  isAction,
+  toJS as mobxToJS,
+  remove,
+  runInAction,
+  set,
+  spy,
+} from "mobx";
 
 import { types } from "../src";
 
@@ -205,5 +213,250 @@ describe("other ways of reading a store as plain data", () => {
     );
     expect(store).toEqual(createModelData());
     expect(mobxToJS(store)).toStrictEqual(createModelData());
+  });
+});
+
+describe("toJS of a whole tree", () => {
+  const Tag = types.model({ name: types.string });
+  const Row = types
+    .model({
+      id: types.constant<number>(),
+      price: types.number,
+      note: types.maybeNull(types.string),
+      meta: types.frozen<any>(),
+      any: types.string as any,
+      tag: types.maybeNull(Tag),
+      labels: types.array(types.string),
+      tags: types.array(types.maybeNull(Tag)),
+    })
+    .views({
+      get double() {
+        return this.price * 2;
+      },
+    });
+  const Table = types.model({ rows: types.array(Row), first: Row });
+  const createRow = (id: number) => ({
+    id,
+    price: id,
+    note: null,
+    meta: { a: id },
+    any: { list: [id], when: new Date(0) },
+    tag: { name: `tag ${id}` },
+    labels: ["a"],
+    tags: [{ name: "b" }, null],
+  });
+  const createData = () => ({
+    rows: [createRow(1), createRow(2)],
+    first: createRow(3),
+  });
+  const createTable = () => Table.create(createData()) as any;
+
+  // How many times a reaction runs when `write` changes what it may have read
+  function countRuns(read: () => void, write: () => void) {
+    let runs = 0;
+    const stop = autorun(() => {
+      read();
+      runs++;
+    });
+    runInAction(write);
+    stop();
+    return runs;
+  }
+
+  test("must not start an action for each model, only for each list of them", () => {
+    const table = createTable();
+    const actions: string[] = [];
+    const stop = spy((event) => {
+      if (event.type === "action") {
+        actions.push(event.name);
+      }
+    });
+    table.toJS();
+    stop();
+    // The table, its rows and the tags of three rows, but not three rows and six tags
+    expect(actions).toStrictEqual(Array(5).fill("toJS"));
+    expect(isAction(table.toJS)).toBe(true);
+    expect(table.rows[0].toJS).toBe(table.first.toJS);
+  });
+  test("must have the keys in the order of the model", () => {
+    const text = JSON.stringify(createData());
+    expect(JSON.stringify(createTable().toJS())).toBe(text);
+    expect(JSON.stringify(createTable())).toBe(text);
+  });
+  test("edits of the result must not reach the store or the next result", () => {
+    const table = createTable();
+    const json = table.toJS();
+    json.rows[0].price = 99;
+    json.rows[0].tag.name = "edited";
+    json.rows[0].labels.push("edited");
+    json.rows[1].tags.pop();
+    json.rows.pop();
+    expect(table.toJS()).toStrictEqual(createData());
+  });
+  test("frozen values must be the same object", () => {
+    const table = createTable();
+    expect(table.toJS().rows[0].meta).toBe(table.rows[0].meta);
+    expect(table.rows.toJS()[0].meta).toBe(table.rows[0].meta);
+  });
+  test("must have what was written before it, also in an action that fails", () => {
+    const table = createTable();
+    const failingAction = () =>
+      runInAction(() => {
+        table.rows[0].price = 8;
+        table.rows[0].tag = null;
+        table.rows[1].tag.name = "new";
+        expect(table.toJS().rows[0]).toMatchObject({ price: 8, tag: null });
+        table.rows[0].price = 9;
+        throw new Error("fails");
+      });
+    expect(failingAction).toThrow("fails");
+    const data = createData() as any;
+    Object.assign(data.rows[0], { price: 9, tag: null });
+    data.rows[1].tag.name = "new";
+    expect(table.toJS()).toStrictEqual(data);
+  });
+  test("must have the views of every model with includeViews", () => {
+    const { rows, first } = createTable().toJS({ includeViews: true });
+    expect([rows[0].double, rows[1].double, first.double]).toStrictEqual([
+      2, 4, 6,
+    ]);
+  });
+  test("must not be reactive, and a list must only react to its own changes", () => {
+    const table = createTable();
+    const args = { includeViews: true };
+    const setPrice = () => table.rows[0].price++;
+    const addRow = () => table.rows.push(createRow(4));
+    expect(countRuns(() => table.toJS(args), setPrice)).toBe(1);
+    expect(countRuns(() => table.toJS(args), addRow)).toBe(1);
+    expect(countRuns(() => table.rows.toJS(args), setPrice)).toBe(1);
+    expect(countRuns(() => table.rows.toJS(args), addRow)).toBe(2);
+    expect(countRuns(() => JSON.stringify(table), setPrice)).toBe(2);
+  });
+  test("must call a custom toJS inside other models and lists", () => {
+    const Custom = types.model({ n: types.number }).actions({
+      toJS(args?: { includeViews?: boolean }): any {
+        return this.n > 1 ? null : { custom: this.n, args };
+      },
+    });
+    const store = types
+      .model({ one: Custom, list: types.array(types.maybeNull(Custom)) })
+      .create({
+        one: { n: 1 },
+        list: [null, { n: 1 }, { n: 2 }],
+      } as any) as any;
+    const args = { includeViews: true };
+    const custom = { custom: 1, args };
+    expect(store.toJS(args)).toStrictEqual({
+      one: custom,
+      list: [null, custom, null],
+    });
+    expect(store.list.toJS(args)).toStrictEqual([null, custom, null]);
+    expect(JSON.stringify(store)).toBe(
+      '{"one":{"n":1},"list":[null,{"n":1},{"n":2}]}'
+    );
+  });
+  test("must export only its own model when a custom toJS or other object uses it", () => {
+    const base = Tag.create({ name: "base" });
+    // The new property goes first, so the name has another position in this model
+    const Extended = types
+      .compose(types.model({ secret: types.string }), Tag)
+      .actions({
+        toJS(args?: { includeViews?: boolean }): any {
+          return { ...base.toJS!.call(this, args), extended: true };
+        },
+      });
+    const Holder = types.model({ one: Extended, list: types.array(Extended) });
+    const data = { secret: "s", name: "a" };
+    const json = { name: "a", extended: true };
+    const store = Holder.create({ one: data, list: [data] } as any) as any;
+    expect(store.one.toJS()).toStrictEqual(json);
+    expect(store.toJS()).toStrictEqual({ one: json, list: [json] });
+    expect(base.toJS!.call({ name: "plain" })).toStrictEqual({ name: "plain" });
+  });
+  test("a custom toJS that is a view must stay reactive in a list", () => {
+    const Custom = types.model({ n: types.number }).views({
+      toJS(): any {
+        return this.n;
+      },
+    });
+    const store = types
+      .model({ list: types.array(Custom) })
+      .create({ list: [{ n: 1 }] }) as any;
+    const write = () => store.list[0].n++;
+    expect(countRuns(() => store.list.toJS(), write)).toBe(2);
+    expect(countRuns(() => store.toJS(), write)).toBe(1);
+    expect(store.toJS()).toStrictEqual({ list: [3] });
+  });
+  test("must call a toJS that a test replaced in one object", () => {
+    const table = createTable();
+    table.rows[1].toJS = () => "replaced";
+    table.first.toJS = () => "replaced";
+    const data = { rows: [createRow(1), "replaced"], first: "replaced" };
+    expect(table.toJS()).toStrictEqual(data);
+    expect(table.rows.toJS()).toStrictEqual(data.rows);
+  });
+  test("must export a store that is kept in a property without a model", () => {
+    const tag = Tag.create({ name: "a" });
+    const store = types
+      .model({ raw: types.frozen<any>(), fixed: types.constant<any>() })
+      .create({ raw: tag, fixed: tag });
+    runInAction(() => (tag.name = "b"));
+    const json = store.toJS!();
+    expect(json).toStrictEqual({ raw: { name: "b" }, fixed: { name: "b" } });
+    expect(json.raw).not.toBe(tag);
+  });
+  test("must read a property that a view or an action replaced", () => {
+    const store = types
+      .model({ a: types.number, toJS: types.number as any, b: types.number })
+      .views({
+        get a() {
+          return this.b + 1;
+        },
+      } as any)
+      .create({ a: 1, toJS: 2, b: 3 }) as any;
+    expect(store.toJS()).toStrictEqual({ a: 4, toJS: store.toJS, b: 3 });
+  });
+  test("must have what MobX changed in the object", () => {
+    const { first } = createTable();
+    set(first, "price", 5);
+    expect(first.toJS()).toStrictEqual({ ...createRow(3), price: 5 });
+    remove(first, "price");
+    expect(first.toJS()).toStrictEqual({ ...createRow(3), price: undefined });
+  });
+  test("must leave out a property that was deleted", () => {
+    const table = createTable();
+    delete table.first.note;
+    delete table.rows[0].price;
+    const data = createData() as any;
+    delete data.first.note;
+    delete data.rows[0].price;
+    expect(JSON.stringify(table.toJS())).toBe(JSON.stringify(data));
+    expect(JSON.stringify(table.rows.toJS())).toBe(JSON.stringify(data.rows));
+  });
+  test("must use a getter that was replaced", () => {
+    const table = createTable();
+    jest.spyOn(table.first, "price", "get").mockReturnValue(42);
+    Object.defineProperty(table.rows[0], "price", { get: () => 43 });
+    const { first, rows } = table.toJS();
+    expect([first.price, rows[0].price, rows[1].price]).toStrictEqual([
+      42, 43, 2,
+    ]);
+    expect(table.rows.toJS()[0].price).toBe(43);
+  });
+  test("must use the values of a clone, or of an object around the store", () => {
+    const { first } = createTable();
+    const data = { ...createRow(3), price: 5 };
+    // As `cloneDeep` of lodash does
+    const clone = Object.assign(
+      Object.create(Object.getPrototypeOf(first)),
+      data
+    );
+    const child = Object.create(first, { price: { value: 5 } });
+    const proxy = new Proxy(first, {
+      get: (store, name) => (name === "price" ? 5 : store[name]),
+    });
+    for (const object of [clone, child, proxy]) {
+      expect(object.toJS()).toStrictEqual(data);
+    }
   });
 });

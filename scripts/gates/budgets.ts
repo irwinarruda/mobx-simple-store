@@ -9,7 +9,7 @@ export const Budgets: Budget[] = [
     id: "library-size",
     name: "Bundle size, gzipped",
     unit: Unit.bytes,
-    baseline: 4_103,
+    baseline: 4_635,
     measuredAt,
     headroom: 0.1,
     protects: "being tiny, one of the main reasons to choose this library.",
@@ -75,7 +75,7 @@ export const Budgets: Budget[] = [
     id: "source-lines",
     name: "Lines of code",
     unit: Unit.count,
-    baseline: 1_186,
+    baseline: 1_214,
     measuredAt,
     headroom: 0.1,
     protects:
@@ -86,7 +86,7 @@ export const Budgets: Budget[] = [
     id: "source-decisions",
     name: "Decisions in the code",
     unit: Unit.count,
-    baseline: 157,
+    baseline: 158,
     measuredAt,
     headroom: 0.1,
     protects:
