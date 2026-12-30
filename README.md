@@ -4,7 +4,7 @@
 
 <h1 align="center">Mobx Simple Store</h1>
 
-<h3 align="center">The model tree you like from mobx-state-tree,<br>on plain MobX, in about 3 kB.</h3>
+<h3 align="center">The model tree you like from mobx-state-tree,<br>on plain MobX, in about 4 kB.</h3>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/mobx-simple-store"><img src="https://img.shields.io/npm/v/mobx-simple-store?color=2E9E44&labelColor=0D1117" alt="npm version"></a>
@@ -309,11 +309,11 @@ Of 26 tasks, MSS is faster in **23** and MST in **3**.
 
 <!-- /benchmark:summary -->
 
-- **MSS is usually 2 to 5 times faster.** Sorting, filtering and replacing large lists is where MST falls far behind.
-- **MST is faster** at creating rows nobody reads and at exporting JSON after a small change.
+- **MSS is usually 5 to 40 times faster.** Sorting, filtering and replacing large lists is where MST falls even further behind.
+- **MST is a little faster** at exporting JSON after a small change.
 - **Both redraw only what changed.** After a refresh where 100 of 10,000 rows changed, a UI draws 100 rows again. On a screen, that can matter more than everything else here.
-- **MSS uses about 40% less memory** for a list you read. For one you never read, it uses about 1.7 times more.
-- **MobX by hand beats both** in almost everything. MSS costs about twice as much to create and keep a list, so it still has room to improve.
+- **MSS uses about nine times less memory** for a list you read, and about three times less for one you never read.
+- **MSS also beats MobX by hand** in most tasks. For each object, `makeObservable` also makes an administration with a map of its observables. MSS keeps only the observables, and makes the rest when you give the object to a MobX function.
 
 ### Speed
 
@@ -328,7 +328,7 @@ Each line to the right is ten times faster than the one before. The thin line on
 
 You can avoid much of this in MST: clear the list before you assign different rows, and sort in a view instead of reordering the stored list.
 
-**Where MST is ahead.** It does not build the MobX object of a row until something reads it, and it keeps the JSON it exported and reuses every part that is still valid. MSS builds every row at once and exports everything again each time.
+**Where MST is ahead.** It keeps the JSON it exported and reuses every part that is still valid. MSS exports everything again each time.
 
 <details>
 <summary><strong>Every time, with its 95% range</strong></summary>
@@ -399,7 +399,7 @@ You can avoid much of this in MST: clear the list before you assign different ro
 
 <!-- /benchmark:memory -->
 
-MST starts lighter because it only creates its own tree nodes at first. Once something reads a row, MST also builds its MobX object, with the views and actions, and keeps both, so it ends up heavier.
+MST only creates its own tree nodes at first. Once something reads a row, it also builds its MobX object, with the views and actions, and keeps both. A row of MSS is one object with an observable for each value, and it shares the views and actions with the other rows.
 
 ### Every property type
 
@@ -484,14 +484,14 @@ pnpm bench
 
 **Pros**
 
-- **Fast with a lot of data.** Usually 2 to 5 times faster than MST, and much more when large lists are sorted, filtered or replaced.
-- **Tiny.** About 3 kB gzipped, against about 20 kB, and no dependencies besides MobX.
+- **Fast with a lot of data.** Usually 5 to 40 times faster than MST, and much more when large lists are sorted, filtered or replaced.
+- **Tiny.** About 4 kB gzipped, against about 20 kB, and no dependencies besides MobX.
 - **Refreshes keep the same objects.** New JSON updates the rows that changed, matched by their `id`, and leaves the rest alone, so only those draw again.
-- **Less memory** for data that is on the screen.
+- **Less memory**, about nine times less for a list you read.
 - **Less syntax.** Plain objects with `this`, no `self`, and generator methods instead of `flow`.
 - **Functions see each other** in the same block, in any order, with their types.
 - **The same behavior in development and production**, including the errors for missing data.
-- **Easy to read.** The whole source fits in one sitting, and what you get is a normal MobX object.
+- **Easy to read.** The whole source fits in one sitting, and what you get is a normal object with MobX observables. MobX functions like `observe`, `intercept` and `isObservable` work on it.
 
 **Cons**
 
@@ -525,7 +525,7 @@ pnpm bench
 - **Slow with large lists.** Sorting or filtering 10,000 stored rows takes seconds.
 - **Slower to write.** Every change goes through the tree, its middleware and its patches, even if you use none of them.
 - **More memory** once the data is read.
-- **About seven times bigger** in the bundle.
+- **About five times bigger** in the bundle.
 - **More to write.** Every block is a function that takes `self`, async actions need `flow`, and in TypeScript the functions of one block only see each other through `this` or local functions.
 - **Checks are off in production** unless you call them or set `ENABLE_TYPE_CHECK=true`, so what fails in development can pass there.
 - **A tree has rules.** An object can only live in one place, and touching one that was removed logs a warning.
@@ -534,7 +534,7 @@ pnpm bench
 
 - **Use MSS** when you load a lot of data, read and edit it often, care about bundle size, and want MobX with a clear structure and little else.
 - **Use MST** when you need undo, references, validation or patches.
-- **Use MobX alone** when every millisecond counts and you are happy to write the classes. It is the fastest of the three in most tasks here.
+- **Use MobX alone** when you want no library on top of it and are happy to write the classes.
 
 ## Coming from mobx-state-tree
 

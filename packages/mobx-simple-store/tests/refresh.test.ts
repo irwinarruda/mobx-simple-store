@@ -1,5 +1,13 @@
-import { autorun, intercept, observable, runInAction } from "mobx";
+import {
+  autorun,
+  intercept,
+  observable,
+  observe,
+  runInAction,
+  spy,
+} from "mobx";
 import { types } from "../src";
+import { hiddenKey } from "../src/utils/hiddenKey";
 
 const Tag = types.model({ name: types.string });
 const Row = types.model({
@@ -387,6 +395,76 @@ describe("refreshing a list with JSON", () => {
   });
 });
 
+describe("writing JSON over one model", () => {
+  test("a constant must get its new value", () => {
+    const Item = types.model({ id: types.constant<number>(), tag: Tag });
+    const store = types
+      .model({ item: Item })
+      .create({ item: { id: 1, tag: { name: "a" } } });
+    const { item } = store;
+    const data = { id: 2, tag: { name: "b" } };
+    store.item = data as any;
+    expect(store.item).toBe(item);
+    expect(item.toJS!()).toStrictEqual(data);
+  });
+  test("a property hidden by a view must be skipped, and an action must refuse it", () => {
+    const Hidden = types.model({ a: types.number, n: types.number }).views({
+      get n(): any {
+        return 42;
+      },
+    });
+    const Refused = types.model({ a: types.number, n: types.number }).actions({
+      n(): any {
+        return 42;
+      },
+    });
+    const store = types
+      .model({ hidden: Hidden, refused: Refused })
+      .create({ hidden: { a: 1, n: 1 }, refused: { a: 1, n: 1 } } as any);
+    const { hidden, refused } = store;
+    store.hidden = { a: 2, n: 2 } as any;
+    expect([hidden.a, hidden.n]).toStrictEqual([2, 42]);
+    expect(() => {
+      store.refused = { a: 2, n: 2 } as any;
+    }).toThrow('at /refused: "n" is an action, so it is read only');
+    expect([refused.a, refused.n()]).toStrictEqual([1, 42]);
+  });
+});
+
+describe("a refresh while MobX listens to the row", () => {
+  test("observe and spy must only hear about what changed", () => {
+    const store = createStore(
+      { id: 1, name: "a", tag: { name: "x" }, items: [{ name: "y" }] },
+      { id: 2, name: "b" }
+    );
+    const [row] = store.rows;
+    const observed: any[] = [];
+    observe(row!, ({ name, newValue }: any) => observed.push([name, newValue]));
+    const spied: any[] = [];
+    const stop = spy((event: any) => {
+      if (event.type === "update") {
+        spied.push([event.name, event.newValue]);
+      }
+    });
+    store.load([
+      { id: 2, name: "b" },
+      { id: 1, name: "c", tag: { name: "z" }, items: [{ name: "y" }] },
+    ]);
+    store.load([{ id: 1, name: "c", tag: null, items: [{ name: "y" }] }]);
+    stop();
+    expect(store.rows[0]).toBe(row);
+    expect(observed).toStrictEqual([
+      ["name", "c"],
+      [hiddenKey("tag"), null],
+    ]);
+    expect(spied).toStrictEqual([
+      ["name", "c"],
+      ["name", "z"],
+      [hiddenKey("tag"), null],
+    ]);
+  });
+});
+
 describe("writes that fail", () => {
   test("a list must not change when a row is incomplete", () => {
     const store = createStore(
@@ -424,6 +502,16 @@ describe("writes that fail", () => {
       expect(write).toThrow();
     }
     expect(store.page.toJS!()).toStrictEqual(data);
+  });
+  test("a model that is missing must be refused with its path", () => {
+    const Item = types.model({ id: types.number, tag: Tag });
+    const store = types
+      .model({ items: types.array(Item) })
+      .create({ items: [{ id: 1, tag: { name: "a" } }] });
+    expect(() => {
+      store.items = [{ id: 1, tag: null }] as any;
+    }).toThrow('at /items[0]: Missing data for property "tag"');
+    expect(store.items[0].tag.name).toBe("a");
   });
   test("a null in a row without an id must be refused, even when it is equal", () => {
     const store = types

@@ -15,8 +15,20 @@ import {
 import { MSSModel } from "./MSSModel";
 import { MSSOptional } from "./MSSOptional";
 
+// Where a list of models is, for the errors of the models inside it
+const Path = Symbol("path");
+
 // Arrays of finished models, which a list stores as they are
 const finishedRows = new WeakSet<any[]>();
+
+// The `toJS` of every list, so one more list costs only its data
+function valuesToJS(this: any[]) {
+  return this.slice();
+}
+
+function modelsToJS(this: any[], args?: { includeViews?: boolean }) {
+  return this.map((item) => (isNullOrUndefined(item) ? item : item.toJS(args)));
+}
 
 export class MSSArray<Child> {
   public child: Child;
@@ -50,29 +62,26 @@ export class MSSArray<Child> {
         : Array.from(initialData),
       { deep: false }
     );
-    if (hasModelChild) {
-      intercept(observableArray, (change) =>
-        this.parseChange(change, currentPath)
-      );
+    if (!hasModelChild) {
+      return Object.defineProperty(observableArray, "toJS", {
+        value: valuesToJS,
+      });
     }
-    return Object.defineProperty(observableArray, "toJS", {
-      value(this: any[], args?: { includeViews?: boolean }) {
-        return hasModelChild
-          ? this.map((item) =>
-              isNullOrUndefined(item) ? item : item.toJS(args)
-            )
-          : this.slice();
-      },
+    intercept(observableArray, this.parseChange);
+    return Object.defineProperties(observableArray, {
+      [Path]: { value: currentPath },
+      toJS: { value: modelsToJS },
     });
   }
 
   // MobX sends every write through here before applying it: `update` is
   // `array[index] = value`, `splice` is everything else (push, replace, sort, length...).
-  private parseChange(
-    change: IArrayWillChange<any> | IArrayWillSplice<any>,
-    currentPath: string
-  ) {
+  // An arrow function, because MobX calls it without `this`. All lists of the type share it.
+  private parseChange = (
+    change: IArrayWillChange<any> | IArrayWillSplice<any>
+  ) => {
     const { object, index } = change;
+    const currentPath = (object as any)[Path];
     if (change.type === "splice") {
       if (!finishedRows.delete(change.added)) {
         // Models that the same write removes are only being moved (sort, filter...),
@@ -105,7 +114,7 @@ export class MSSArray<Child> {
     }
     change.newValue = this.createRow(change.newValue, path);
     return change;
-  }
+  };
 
   public update(list: IObservableArray, data: any, path: string) {
     if (!this.hasModelChild) {
@@ -128,11 +137,13 @@ export class MSSArray<Child> {
       rows.length === old.length &&
       rows.every((row, index) => Object.is(row, old[index]));
     if (!isSame) {
-      writes.push(() => {
-        finishedRows.add(rows);
-        (list as IObservableArray).replace(rows);
-      });
+      writes.push({ type: this, node: list, value: rows });
     }
+  }
+
+  public write(list: any, rows: any[]) {
+    finishedRows.add(rows);
+    list.replace(rows);
   }
 
   // Rows of the list that come back as they are stay, new data updates the row that it is
@@ -185,6 +196,11 @@ export class MSSArray<Child> {
       list.length === data.length &&
       list.every((item, index) => isEqual(this.model, item, data[index]))
     );
+  }
+
+  // Its rows are matched one by one, and each one asks this about itself
+  public hasSameConstants() {
+    return true;
   }
 
   private createRow(item: any, path: string) {
