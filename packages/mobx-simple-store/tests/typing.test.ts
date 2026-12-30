@@ -366,6 +366,67 @@ describe("actions and views", () => {
       Folder.create({ id: 1, children: [{ id: 2 }] });
     }).toThrow('/children[0]: Missing data for property "children"');
   });
+  test("cast must check the JSON against the place that receives it", () => {
+    const Item = types
+      .model({ id: types.number, tags: types.array(types.string) })
+      .views({
+        get key() {
+          return `item-${this.id}`;
+        },
+      });
+    const store = types
+      .model({ item: types.maybeNull(Item), items: types.array(Item) })
+      .create({ items: [] });
+    store.item = cast({ id: 1, tags: ["a"] });
+    store.items = cast([{ id: 2, tags: [] }]);
+    store.items = cast([...store.items, { id: 3, tags: [] }]);
+    store.items = cast(store.items.filter((item) => item.id > 2));
+    expect(store.item?.key).toBe("item-1");
+    expect(store.items.map((item) => item.key)).toStrictEqual(["item-3"]);
+    store.items = cast(JSON.parse("[]"));
+    store.item = cast(null);
+    expect(store.toJS()).toStrictEqual({ item: null, items: [] });
+    // @ts-expect-error
+    store.item = cast({ id: "1", tags: [] });
+    // @ts-expect-error
+    store.item = cast({ id: 1, tags: [], other: 1 });
+    expect(() => {
+      // @ts-expect-error
+      store.items = cast([{ tags: [] }]);
+    }).toThrow("Missing data");
+  });
+  test("cast must not take a model with a `push` for a list", () => {
+    const Router = types.model({ path: types.string }).actions({
+      push(path: string) {
+        this.path = path;
+      },
+    });
+    const store = types
+      .model({ router: Router })
+      .create({ router: { path: "/" } });
+    store.router = cast({ path: "/cars" });
+    expect(store.router.path).toBe("/cars");
+  });
+  test("cast must check nothing when it cannot know the JSON", () => {
+    const Child = types.model({ n: types.number }).actions({
+      toJS() {
+        return "custom";
+      },
+    });
+    const store = types.model({ child: Child }).create({ child: { n: 1 } });
+    store.child = cast({ n: 2 });
+    expect(store.child.n).toBe(2);
+    const Dated = types.model({ n: types.number }).actions({
+      toJS(options?: { utc: boolean }) {
+        return options?.utc ? "utc" : "local";
+      },
+    });
+    const parent = types.model({ dated: Dated }).create({ dated: { n: 1 } });
+    parent.dated = cast({ n: 2 });
+    expect(parent.dated.n).toBe(2);
+    const loose = cast({ n: 1 });
+    expect(loose.missing).toBe(undefined);
+  });
 });
 
 describe("types.array arguments", () => {
