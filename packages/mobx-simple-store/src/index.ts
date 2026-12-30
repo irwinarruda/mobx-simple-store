@@ -8,4 +8,4 @@ export * from "./utils-types/ObservableArray";
 export * from "./utils-types/Optional";
 export * from "./utils-types/ParseActions";
 export { ParseJSON } from "./utils-types/ParseJSON";
-export { ParseModel } from "./utils-types/ParseModel";
+export { CreatedModel, ParseModel } from "./utils-types/ParseModel";

@@ -1,4 +1,10 @@
-import { type ParseJSON, type ParseModel, toGenerator, types } from "../src";
+import {
+  type CreatedModel,
+  type ParseJSON,
+  type ParseModel,
+  toGenerator,
+  types,
+} from "../src";
 
 // ts-jest also checks the types here: a wrong type or an unused `@ts-expect-error` fails the test
 type Equal<A, B> =
@@ -143,6 +149,33 @@ describe("actions and views", () => {
     store.set("1");
     expectType<Equal<typeof store.set, (value: number) => void>>();
   });
+  test("toJS must need no `!`, except where plain JSON can be assigned", () => {
+    const Point = types.model({ x: types.number });
+    const Circle = Point.views({
+      get double() {
+        return this.x * 2;
+      },
+      copy() {
+        return this.toJS();
+      },
+    });
+    const store = types
+      .model({ point: Point, circle: Circle, circles: types.array(Circle) })
+      .create({ point: { x: 1 }, circle: { x: 2 }, circles: [{ x: 3 }] });
+    store.point = { x: 4 };
+    store.circles = store.circles.filter((circle) => circle.x > 1);
+    expect(store.toJS().point.x).toBe(4);
+    expect(store.circle.toJS({ includeViews: true }).double).toBe(4);
+    expect(store.circles[0].toJS().x).toBe(3);
+    expect(store.circle.copy()).toStrictEqual({ x: 2 });
+    const created: CreatedModel<typeof Point> = Point.create({ x: 5 });
+    expect(created.toJS()).toStrictEqual({ x: 5 });
+    // @ts-expect-error
+    expect(store.point.toJS()).toStrictEqual({ x: 4 });
+    store.circles = [];
+    // @ts-expect-error
+    expect(store.circles.toJS()).toStrictEqual([]);
+  });
   test("toJS must include the views of every block", () => {
     const store = types
       .model({ n: types.number })
@@ -245,6 +278,19 @@ describe("actions and views", () => {
     }).create({ n: 1 });
     expectType<Equal<ReturnType<typeof loader.toJS>, Promise<string>>>();
     expect(await loader.toJS()).toBe("later");
+  });
+  test("a custom toJS can use `this`", () => {
+    const Child = types.model({ id: types.number }).actions({
+      toJS() {
+        return { key: this.getKey() };
+      },
+      getKey() {
+        return `item-${this.id}`;
+      },
+    });
+    const store = types.model({ child: Child }).create({ child: { id: 1 } });
+    expectType<Equal<ReturnType<typeof store.child.toJS>, { key: string }>>();
+    expect(store.child.toJS()).toStrictEqual({ key: "item-1" });
   });
   test("a model inside types.optional and types.maybeNull must work", () => {
     const Child = types.model({ n: types.number }).actions({
