@@ -114,12 +114,14 @@ export class MSSModel<
     }
   }
 
-  // Data that `create` refuses is never equal, so that a list refuses it too
-  public isEqual(model: any, data: any) {
+  // Data that `create` refuses is never equal, so that a list refuses it too. A property
+  // that a view or an action hides holds nothing, so its data does not count.
+  public planEqual(model: any, data: any, writes: Write[]) {
     return this.properties.every(
       (property) =>
         !property.isMissing(data) &&
-        property.isEqual(model, data[property.name])
+        (property.isReplaced ||
+          property.planEqual(model, data[property.name], writes))
     );
   }
 

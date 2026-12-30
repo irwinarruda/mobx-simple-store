@@ -1,10 +1,11 @@
 import { _getGlobalState, computed, observable, set } from "mobx";
+import { hasEqualContent } from "./hasEqualContent";
 import { hiddenKey } from "./hiddenKey";
-import { isEqual } from "./isEqual";
 import { Hidden, isNode } from "./isNode";
 import { isNullOrUndefined } from "./isNullOrUndefined";
 import { joinPaths } from "./joinPaths";
 import { mssError } from "./mssError";
+import { planEqual } from "./planEqual";
 import type { NodeType, Write } from "./updateNode";
 
 // `Hidden` is one key with a list, which costs less time and memory than a key for each
@@ -56,13 +57,14 @@ export class Property {
     return isNode(data) && this.name in data;
   }
 
-  // Whether `value`, which is data for this property, is what the store holds already
-  public isEqual(store: any, value: any) {
+  // Whether the store holds `value` already. If so, `writes` gets the objects of
+  // `types.frozen` that are equal, but not the same.
+  public planEqual(store: any, value: any, _writes: Write[]) {
     return Object.is(store[this.name], value);
   }
 
   public hasSameConstants(store: any, value: any) {
-    return this.isEqual(store, value);
+    return Object.is(store[this.name], value);
   }
 
   // Adds to `writes` what has to change to hold `value`
@@ -125,6 +127,18 @@ export class ValueProperty extends Property {
     }
   }
 
+  public planEqual(store: any, value: any, writes: Write[]) {
+    const current = store[this.name];
+    if (Object.is(current, value)) {
+      return true;
+    }
+    if (this.options.deep || !hasEqualContent(current, value)) {
+      return false;
+    }
+    writes.push({ type: this, node: store, value });
+    return true;
+  }
+
   public hasSameConstants(_store: any, _value: any) {
     return true;
   }
@@ -179,8 +193,8 @@ export class NodeProperty extends ValueProperty {
     }
   }
 
-  public isEqual(store: any, value: any) {
-    return isEqual(this.type, store[this.name], value);
+  public planEqual(store: any, value: any, writes: Write[]) {
+    return planEqual(this.type, store[this.name], value, writes);
   }
 
   public hasSameConstants(store: any, value: any) {
