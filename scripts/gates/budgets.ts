@@ -20,8 +20,8 @@ export const Budgets: Budget[] = [
     id: "app-size",
     name: "Bundle size with the MobX it needs, gzipped",
     unit: Unit.bytes,
-    baseline: 15_953,
-    measuredAt,
+    baseline: 16_756,
+    measuredAt: "2.0.0",
     headroom: 0.05,
     protects:
       "what an app really downloads. Importing one more thing from MobX can add more than the library itself, and does not show in its own size.",

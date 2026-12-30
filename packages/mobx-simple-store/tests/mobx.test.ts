@@ -627,4 +627,56 @@ describe("a store object", () => {
     expect(isObservable(car)).toBe(true);
     expect(car.double).toBe(1);
   });
+  test("a store must count as a plain object", () => {
+    const store = types
+      .model({ name: types.string, size: types.number })
+      .views({
+        get label() {
+          return this.name;
+        },
+      })
+      .actions({ clear() {} })
+      .create({ name: "a", size: 1 });
+    // axios, redux and others ask it this way, and write `[object Object]` if it is not
+    const prototype = Object.getPrototypeOf(store);
+    expect(Object.getPrototypeOf(prototype)).toBeNull();
+    expect(`${store}`).toBe("[object Object]");
+    expect(store.valueOf()).toBe(store);
+    // biome-ignore lint/suspicious/noPrototypeBuiltins: it has to be there
+    expect(store.hasOwnProperty("name")).toBe(true);
+    expect(store.constructor).toBe(Object);
+    expect(store).toStrictEqual({ name: "a", size: 1 });
+    // Nothing of it is visible
+    const names: string[] = [];
+    for (const name in store) {
+      names.push(name);
+    }
+    expect(names).toStrictEqual(["name", "size"]);
+  });
+  test("only a read outside of actions and observers must be logged by MobX", () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+    const Garage = types
+      .model({ cars: types.array(types.model({ id: types.number })) })
+      .actions({
+        load(ids: number[]) {
+          this.cars = ids.map((id) => ({ id }));
+          this.cars = this.cars.filter((car) => car.id > 1);
+        },
+      });
+    const garage = Garage.create({ cars: [{ id: 1 }, { id: 2 }] });
+    const [, car] = garage.cars;
+    configure({ observableRequiresReaction: true });
+    const stop = autorun(() => garage.cars.map((item) => item.id));
+    garage.load([2, 3]);
+    garage.toJS();
+    garage.cars.toJS!();
+    stop();
+    const count = () =>
+      warn.mock.calls.filter(([text]) => /reactive context/.test(text)).length;
+    // `garage.cars` in this test
+    expect(count()).toBe(1);
+    car.id;
+    expect(count()).toBe(2);
+    warn.mockRestore();
+  });
 });

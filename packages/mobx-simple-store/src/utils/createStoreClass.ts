@@ -3,6 +3,7 @@ import { createAdministration } from "./createAdministration";
 import { createModelExport, Export } from "./exportStore";
 import { Hidden } from "./isNode";
 import { mssError } from "./mssError";
+import { ObjectFunctions } from "./objectFunctions";
 import {
   Administration,
   FirstObservable,
@@ -88,9 +89,11 @@ export function createStoreClass(
       }
     }
   }
+  // Libraries like axios call an object plain when nothing is above its prototype, and
+  // write `[object Object]` for any other
+  Object.setPrototypeOf(StoreObject.prototype, null);
   Object.defineProperties(StoreObject.prototype, {
-    // Keeps the objects plain for MobX and for others
-    constructor: { value: Object, writable: true },
+    ...ObjectFunctions,
     // Each store object has its own. A clone made by another library finds this one.
     [Hidden]: { value: null },
     [Export]: { value: modelExport },
