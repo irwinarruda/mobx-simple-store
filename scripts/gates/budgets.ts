@@ -9,7 +9,7 @@ export const Budgets: Budget[] = [
     id: "library-size",
     name: "Bundle size, gzipped",
     unit: Unit.bytes,
-    baseline: 3_585,
+    baseline: 4_103,
     measuredAt,
     headroom: 0.1,
     protects: "being tiny, one of the main reasons to choose this library.",
@@ -20,7 +20,7 @@ export const Budgets: Budget[] = [
     id: "app-size",
     name: "Bundle size with the MobX it needs, gzipped",
     unit: Unit.bytes,
-    baseline: 15_124,
+    baseline: 15_953,
     measuredAt,
     headroom: 0.05,
     protects:
@@ -51,11 +51,11 @@ export const Budgets: Budget[] = [
     id: "refresh-redraws",
     name: "Rows drawn again when 100 of 10,000 change",
     unit: Unit.count,
-    baseline: 10_000,
+    baseline: 100,
     measuredAt,
     headroom: 0,
     protects:
-      "the screen after a refresh. Every row is drawn again today, and MST draws 100, so lower this baseline when it improves.",
+      "the screen after a refresh. Only the rows that changed should be drawn again.",
     investigate:
       "a row counts when it became a new object or its price ran again. See `countRedraws` in packages/benchmark/src/worker.ts.",
   },
@@ -75,7 +75,7 @@ export const Budgets: Budget[] = [
     id: "source-lines",
     name: "Lines of code",
     unit: Unit.count,
-    baseline: 890,
+    baseline: 1_059,
     measuredAt,
     headroom: 0.1,
     protects:
@@ -86,7 +86,7 @@ export const Budgets: Budget[] = [
     id: "source-decisions",
     name: "Decisions in the code",
     unit: Unit.count,
-    baseline: 114,
+    baseline: 136,
     measuredAt,
     headroom: 0.1,
     protects:
@@ -120,7 +120,7 @@ export const Budgets: Budget[] = [
     id: "untested-code",
     name: "Branches and statements no test runs",
     unit: Unit.count,
-    baseline: 3,
+    baseline: 1,
     measuredAt,
     headroom: 0,
     protects: "against new code without a test.",

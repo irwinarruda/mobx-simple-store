@@ -1,12 +1,16 @@
 import { modelsToJS, valuesToJS } from "@utils/exportStore";
+import { isEqual } from "@utils/isEqual";
 import { isNode } from "@utils/isNode";
 import { isNullOrUndefined } from "@utils/isNullOrUndefined";
 import { joinPaths } from "@utils/joinPaths";
 import { mssError } from "@utils/mssError";
+import { updateNode, type Write } from "@utils/updateNode";
 import {
   type IArrayWillChange,
   type IArrayWillSplice,
+  type IObservableArray,
   intercept,
+  isObservableArray,
   observable,
 } from "mobx";
 import { MSSModel } from "./MSSModel";
@@ -14,6 +18,9 @@ import { MSSOptional } from "./MSSOptional";
 
 // Where a list of models is, for the errors of the models inside it
 const Path = Symbol("path");
+
+// Arrays of finished models, which a list stores as they are
+const finishedRows = new WeakSet<any[]>();
 
 export class MSSArray<Child> {
   public child: Child;
@@ -38,12 +45,12 @@ export class MSSArray<Child> {
   }
 
   create(initialData: Child[], currentPath = ""): any[] {
-    const hasModelChild =
-      MSSModel.isModel(this.child) ||
-      MSSOptional.isOptionalWithModel(this.child);
+    const { hasModelChild } = this;
     const observableArray = observable.array<any>(
       hasModelChild
-        ? this.parseReadablesToModels(initialData, currentPath)
+        ? toItems(initialData).map((item, index) =>
+            this.createRow(item, joinPaths(currentPath, index))
+          )
         : Array.from(initialData),
       { deep: false }
     );
@@ -68,18 +75,25 @@ export class MSSArray<Child> {
     const { object, index } = change;
     const currentPath = (object as any)[Path];
     if (change.type === "splice") {
-      change.added = this.parseReadablesToModels(
-        change.added,
-        currentPath,
-        index,
-        new Set(object.slice(index, index + change.removedCount))
-      );
+      if (!finishedRows.delete(change.added)) {
+        // Models that the same write removes are only being moved (sort, filter...),
+        // so they are kept. Anything else is treated as data and becomes a new model.
+        const removed = new Set(
+          object.slice(index, index + change.removedCount)
+        );
+        change.added = toItems(change.added).map((item, offset) =>
+          removed.delete(item)
+            ? item
+            : this.createRow(item, joinPaths(currentPath, index + offset))
+        );
+      }
       return change;
     }
     const currentModel = object[index];
     if (change.newValue === currentModel) {
       return null;
     }
+    const path = joinPaths(currentPath, index);
     // Plain data updates the model that is already there. A model is copied into a new
     // one, because writing over the old one would lose it when two items are swapped.
     if (
@@ -87,50 +101,132 @@ export class MSSArray<Child> {
       !isNullOrUndefined(change.newValue) &&
       !isNode(change.newValue)
     ) {
-      currentModel._hydrate(change.newValue, joinPaths(currentPath, index));
+      this.model.update(currentModel, change.newValue, path);
       return null;
     }
-    change.newValue = this.parseReadablesToModels(
-      [change.newValue],
-      currentPath,
-      index
-    )[0];
+    change.newValue = this.createRow(change.newValue, path);
     return change;
   };
 
-  // Models in `removedModels` are only being moved (sort, filter...), so they are kept.
-  // Anything else is treated as data and becomes a new model.
-  public parseReadablesToModels(
-    readables: any[],
-    currentPath: string,
-    startIndex = 0,
-    removedModels = new Set<any>()
-  ) {
-    const instance = ((this.child as any).child ?? this.child) as MSSModel<
-      any,
-      any,
-      any
-    >;
-    const observableValues = [];
-    for (const index in readables) {
-      const readable = readables[index];
-      if (isNullOrUndefined(readable)) {
-        observableValues.push(readable);
-      } else if (removedModels.delete(readable)) {
-        observableValues.push(readable);
-      } else {
-        observableValues.push(
-          instance.create(
-            readable,
-            joinPaths(currentPath, startIndex + Number(index))
-          )
-        );
-      }
+  public update(list: IObservableArray, data: any, path: string) {
+    if (!this.hasModelChild) {
+      list.replace(data);
+      return;
     }
-    return observableValues;
+    // Changes nothing, but MobX warns about it outside an action. It does not warn about
+    // what `updateNode` writes, because that is an action.
+    list.splice(0, 0);
+    updateNode(this, list, data, path);
+  }
+
+  // Adds to `writes` what has to change in `list` to hold `data`
+  public plan(list: any[], data: any, path: string, writes: Write[]) {
+    const old = list.slice();
+    const rows = this.hasModelChild
+      ? this.planRows(old, toItems(data), path, writes)
+      : toValues(data, path);
+    const isSame =
+      rows.length === old.length &&
+      rows.every((row, index) => Object.is(row, old[index]));
+    if (!isSame) {
+      writes.push({ type: this, node: list, value: rows });
+    }
+  }
+
+  public write(list: any, rows: any[]) {
+    finishedRows.add(rows);
+    list.replace(rows);
+  }
+
+  // Rows of the list that come back as they are stay, new data updates the row that it is
+  // about, and anything else becomes a new row
+  private planRows(old: any[], items: any[], path: string, writes: Write[]) {
+    const unused = new Set(old);
+    const isMoved = items.map((item) => isNode(item) && unused.delete(item));
+    const findRow = this.createRowFinder(old);
+    return items.map((item, index) => {
+      if (isMoved[index]) {
+        return item;
+      }
+      const itemPath = joinPaths(path, index);
+      const row = findRow(item, index);
+      if (unused.has(row) && this.canUpdate(row, item)) {
+        unused.delete(row);
+        this.model.plan(row, item, itemPath, writes);
+        return row;
+      }
+      return this.createRow(item, itemPath);
+    });
+  }
+
+  // Data is about the row with its `id`, or without one, about the row in its place
+  private createRowFinder(rows: any[]) {
+    let rowsById: Map<unknown, any> | undefined;
+    return (item: any, index: number) => {
+      const id = this.model.getId(item);
+      // Rows rarely move, so most of the time there is no need for a map
+      if (isNullOrUndefined(id) || this.model.getId(rows[index]) === id) {
+        return rows[index];
+      }
+      rowsById ??= new Map(rows.map((row) => [this.model.getId(row), row]));
+      return rowsById.get(id);
+    };
+  }
+
+  private canUpdate(row: any, item: any) {
+    if (isNullOrUndefined(row) || isNullOrUndefined(item) || isNode(item)) {
+      return false;
+    }
+    // Without an `id` nobody can say which row the data is about, so it has to be equal
+    return isNullOrUndefined(this.model.getId(item))
+      ? this.model.isEqual(row, item)
+      : this.model.hasSameConstants(row, item);
+  }
+
+  public isEqual(list: any[], data: any) {
+    return (
+      list.length === data.length &&
+      list.every((item, index) => isEqual(this.model, item, data[index]))
+    );
+  }
+
+  // Its rows are matched one by one, and each one asks this about itself
+  public hasSameConstants() {
+    return true;
+  }
+
+  private createRow(item: any, path: string) {
+    return isNullOrUndefined(item) ? item : this.model.create(item, path);
+  }
+
+  private get model(): MSSModel<any, any, any> {
+    return (this.child as any).child ?? this.child;
+  }
+
+  private get hasModelChild() {
+    return MSSModel.isModel(this.model);
   }
 
   public static isArray(value: any) {
     return value instanceof MSSArray;
   }
+}
+
+// Any object is read as a list of models, because some servers send `{}` for an empty
+// list. `Array.from` would also read the body of an error as an empty list. No data at
+// all, `null` or `undefined`, is an empty list too. A list of MobX 6 without proxies has no
+// keys, so `Object.values` would lose its rows.
+function toItems(data: any) {
+  const list = data ?? [];
+  return Object.values<any>(isObservableArray(list) ? list.slice() : list);
+}
+
+// `{}` is also an empty list of values. With keys in it, it is not a list, and
+// `Array.from` would lose them.
+function toValues(data: any, currentPath: string) {
+  const values = Array.from<any>(data);
+  if (values.length === 0 && Object.keys(data).length > 0) {
+    mssError({ message: "An object is not a list", currentPath });
+  }
+  return values;
 }

@@ -41,8 +41,10 @@ export function createStoreClass(
     hiddenAccessors[view.key] = view.accessor;
   }
   for (const property of properties) {
-    property.isReplaced =
-      property.name in functions || property.name in hiddenAccessors;
+    const isGetter = property.name in hiddenAccessors;
+    property.isReplaced = isGetter || property.name in functions;
+    property.isAction =
+      !isGetter && functions[property.name]?.writable === false;
   }
   const kept = properties.filter((property) => !property.isReplaced);
   const nodes = kept.filter((property) => property instanceof NodeProperty);

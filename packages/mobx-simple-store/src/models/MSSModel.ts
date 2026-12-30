@@ -1,5 +1,5 @@
 import { createStoreClass } from "@utils/createStoreClass";
-import { isNode } from "@utils/isNode";
+import { mssError } from "@utils/mssError";
 import { safeAssign } from "@utils/safeAssign";
 import {
   FirstObservable,
@@ -7,6 +7,7 @@ import {
   Property,
   ValueProperty,
 } from "@utils/storeProperties";
+import { updateNode, type Write } from "@utils/updateNode";
 import type { Merge } from "@utils-types/Merge";
 import type { ParseJSON } from "@utils-types/ParseJSON";
 import type { ParseModel, ToModel } from "@utils-types/ParseModel";
@@ -21,6 +22,7 @@ export class MSSModel<
   Actions extends object,
 > {
   private StoreObject?: ReturnType<typeof createStoreClass>;
+  private properties: Property[] = [];
 
   constructor(
     private currentObservables: Observables,
@@ -61,14 +63,61 @@ export class MSSModel<
 
   // Called by the first store, because a model that refers to itself is not ready before
   private createStoreClass() {
-    const properties = Object.entries(this.currentObservables).map(
+    this.properties = Object.entries(this.currentObservables).map(
       ([name, type], index) =>
         createProperty(name, type, FirstObservable + index)
     );
-    return createStoreClass(properties, this.currentViews, {
-      ...createDefaultActions(properties),
-      ...this.currentActions,
-    });
+    return createStoreClass(
+      this.properties,
+      this.currentViews,
+      this.currentActions
+    );
+  }
+
+  // Writes data over one model. There has to be a store already, so the properties exist.
+  public update(model: any, data: any, path: string) {
+    for (const property of this.properties) {
+      if (property.isAction) {
+        mssError({
+          message: `"${property.name}" is an action, so it is read only`,
+          currentPath: path,
+        });
+      }
+    }
+    updateNode(this, model, data, path);
+  }
+
+  // Adds to `writes` what has to change in `model` to hold `data`
+  public plan(model: any, data: any, path: string, writes: Write[]) {
+    for (const property of this.properties) {
+      property.validate(data, path);
+      const { name, isReplaced } = property;
+      const value = data[name];
+      if (!isReplaced && !Object.is(model[name], value)) {
+        property.plan(model, value, path, writes);
+      }
+    }
+  }
+
+  // Data that `create` refuses is never equal, so that a list refuses it too
+  public isEqual(model: any, data: any) {
+    return this.properties.every(
+      (property) =>
+        !property.isMissing(data) &&
+        property.isEqual(model, data[property.name])
+    );
+  }
+
+  // MobX tells nobody when a constant changes, so a row needs a new model for that
+  public hasSameConstants(model: any, data: any) {
+    return this.properties.every((property) =>
+      property.hasSameConstants(model, data[property.name])
+    );
+  }
+
+  // A view called `id` does not count, because the data does not have it
+  public getId(data: any) {
+    return "id" in this.currentObservables ? data?.id : undefined;
   }
 
   public getProperties() {
@@ -98,35 +147,4 @@ function createProperty(name: string, type: any, index: number) {
   // A frozen value is replaced as a whole, so MobX does not look inside it
   const deep = !MSSFrozen.isFrozen(type);
   return new ValueProperty(name, isOptional, index, { name, deep });
-}
-
-function createDefaultActions(properties: Property[]) {
-  const names = properties.map(({ name }) => name);
-  return {
-    _hydrate(this: any, data: any, currentPath?: string) {
-      // Before any write, so that a model with missing data keeps its old values
-      for (const property of properties) {
-        property.validate(data, currentPath);
-      }
-      let writes = names;
-      // Plain data goes last: it changes models that the other keys may be moving
-      if (names.some((name) => getWriteOrder(data[name]) < 2)) {
-        writes = names
-          .slice()
-          .sort((a, b) => getWriteOrder(data[a]) - getWriteOrder(data[b]));
-      }
-      // Maybe change this to a more optimal way if there is problem with rendering
-      for (const name of writes) {
-        this[name] = data[name];
-      }
-    },
-  };
-}
-
-// Models and lists of a store, then arrays, which may hold some, then everything else
-function getWriteOrder(value: any) {
-  if (isNode(value)) {
-    return 0;
-  }
-  return Array.isArray(value) ? 1 : 2;
 }
