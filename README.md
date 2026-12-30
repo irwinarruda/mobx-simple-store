@@ -175,7 +175,9 @@ What a write does depends on what you give it:
 - **A reordered or filtered list** assigned back to itself keeps the same models.
 - **The items a list already has**, in the same order, change nothing, so nothing is drawn again. This includes `types.frozen` objects edited in place: put a new object in the list instead.
 
-When you assign JSON to a list, a row whose `id` is already there is updated in place, wherever it moved to, and only what changed is written. So a refresh draws again only the rows that changed. The `id` is any property with that name, except a view. A row without one, or with a `null` one, is kept only if the data in its place is equal, also the JSON and dates inside a `types.frozen` (up to 1,000 objects in each), and becomes a new model otherwise. So does a row with a `types.constant` that changed.
+When you assign JSON to a list, a row whose `id` is already there is updated in place, wherever it moved to, and only what changed is written. So a refresh draws again only the rows that changed. The `id` is any property with that name, except a view. A row with a `types.constant` that changed becomes a new model.
+
+A row without an `id`, or with a `null` one, is kept only if the new list has equal data, also the JSON and dates inside a `types.frozen` (up to 1,000 objects in each), and becomes a new model otherwise. It is kept in another place too, as when a row is added before it, if the model has a text or number that is different in most rows.
 
 ```ts
 const Product = types.model({ id: types.number, price: types.number });
@@ -544,7 +546,7 @@ pnpm bench
 
 **Cons**
 
-- **Rows are matched only by a property named `id`.** In a list whose models have another key, or none, a row that changed becomes a new model, and so does every row after one that was inserted.
+- **Rows are matched only by a property named `id`.** In a list whose models have another key, or none, a row that changed becomes a new model.
 - **No runtime validation.** Missing data throws, but a `price` that arrives as `"abc"` is stored as it is. So is a `null` you assign to `price` directly, and then `create` and other models refuse that JSON.
 - **A failed action is not undone.** One write with missing data changes nothing, but what the action wrote before it stays.
 - **Fewer types.** No map, enumeration, literal, general union, date, identifier or reference, and an array cannot hold another array directly.

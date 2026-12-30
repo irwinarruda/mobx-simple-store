@@ -153,6 +153,7 @@ export class MSSArray<Child> {
     // Before anything else, so that no data updates a row that comes back as it is
     const isMoved = changed.map((item) => isNode(item) && takeModel(item));
     const findRow = this.createRowFinder(old, left);
+    const missing: number[] = [];
     changed.forEach((item, offset) => {
       if (isMoved[offset]) {
         return;
@@ -160,15 +161,32 @@ export class MSSArray<Child> {
       const index = start + offset;
       const itemPath = joinPaths(path, index);
       const row = findRow(item, index);
-      const { length } = writes;
       if (this.planRow(row, item, itemPath, writes, takeModel)) {
         items[index] = row;
-        return;
+      } else if (isNullOrUndefined(this.model.getId(item))) {
+        missing.push(index);
+      } else {
+        items[index] = this.createRow(item, itemPath);
       }
-      // The row does not stay, so nothing is written to it
-      writes.length = length;
-      items[index] = this.createRow(item, itemPath);
     });
+    if (missing.length === 0) {
+      return items;
+    }
+    // One row that is added or removed moves all the rows after it, so without an `id` a
+    // row can still be equal to one that was in another place
+    const findEqual = this.model.createValueFinder(
+      left.filter((row, offset) => row && row !== items[start + offset])
+    );
+    for (const index of missing) {
+      const item = items[index];
+      const itemPath = joinPaths(path, index);
+      const row = findEqual(item);
+      // The one in the same place is known to be different
+      const isEqual =
+        row !== old[index] &&
+        this.planRow(row, item, itemPath, writes, takeModel);
+      items[index] = isEqual ? row : this.createRow(item, itemPath);
+    }
     return items;
   }
 
@@ -200,7 +218,13 @@ export class MSSArray<Child> {
     }
     // Without an `id` nobody can say which row the data is about, so it has to be equal
     if (isNullOrUndefined(this.model.getId(item))) {
-      return this.model.planEqual(row, item, writes) && takeModel(row);
+      const { length } = writes;
+      if (this.model.planEqual(row, item, writes) && takeModel(row)) {
+        return true;
+      }
+      // The row does not stay, so nothing is written to it
+      writes.length = length;
+      return false;
     }
     if (!this.model.hasSameConstants(row, item) || !takeModel(row)) {
       return false;

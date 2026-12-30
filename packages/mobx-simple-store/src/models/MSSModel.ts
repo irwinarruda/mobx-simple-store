@@ -150,6 +150,29 @@ export class MSSModel<
     );
   }
 
+  // Looks a row up by the first property that has another value in most of `rows`, as an id
+  // would. It only says where to look: the row it finds can still be different.
+  public createValueFinder(rows: any[]) {
+    for (const { name, isReplaced } of this.properties) {
+      // A view or an action with the name of a property holds no data
+      if (isReplaced) {
+        continue;
+      }
+      const rowsByValue = new Map<unknown, any>();
+      for (const row of rows) {
+        const value = row[name];
+        // JSON always brings new objects, so they are never the ones of the store
+        if (typeof value !== "object") {
+          rowsByValue.set(value, row);
+        }
+      }
+      if (rowsByValue.size > rows.length / 2) {
+        return (data: any) => rowsByValue.get(data?.[name]);
+      }
+    }
+    return () => undefined;
+  }
+
   // A view called `id` does not count, because the data does not have it
   public getId(data: any) {
     return "id" in this.currentObservables ? data?.id : undefined;

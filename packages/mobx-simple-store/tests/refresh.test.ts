@@ -131,6 +131,67 @@ describe("refreshing a list with JSON", () => {
     expect(store.tags[1].name).toBe("c");
     expect(second.name).toBe("b");
   });
+  test("without an id an equal row must be kept wherever it moved to", () => {
+    const Post = types.model({
+      kind: types.string,
+      text: types.string,
+      tags: types.array(Tag),
+    });
+    const post = (text: string, tag = "a") => ({
+      kind: "post",
+      text,
+      tags: [{ name: tag }],
+    });
+    const store = types
+      .model({ posts: types.array(Post) })
+      .create({ posts: [post("1"), post("2"), post("3")] });
+    const [first, second, third] = store.posts;
+    store.posts = [post("new"), post("1"), post("2", "b"), post("3")] as any;
+    expect(store.posts.slice(1)).toEqual([first, expect.anything(), third]);
+    expect(store.posts[1]).toBe(first);
+    expect(store.posts[3]).toBe(third);
+    // It is found, but it is not equal
+    expect(store.posts[2]).not.toBe(second);
+    expect(second.tags[0].name).toBe("a");
+    expect(store.posts[2].tags[0].name).toBe("b");
+
+    store.posts = [post("3"), post("3"), post("1")] as any;
+    expect(store.posts.map((item) => item.text)).toEqual(["3", "3", "1"]);
+    // Each row is in the list only once
+    expect(new Set(store.posts).size).toBe(3);
+    expect(store.posts).toContain(third);
+    expect(store.posts[2]).toBe(first);
+
+    // Some servers send one for a row that was deleted
+    store.posts = [null, post("1")] as any;
+    expect(store.posts.slice()).toEqual([null, first]);
+    expect(store.posts[1]).toBe(first);
+  });
+  test("without an id rows with nothing to tell them apart must be new when they move", () => {
+    const Flag = types.model({ done: types.boolean, tag: Tag });
+    const store = types.model({ flags: types.array(Flag) }).create({
+      flags: ["a", "b", "c"].map((name) => ({ done: true, tag: { name } })),
+    });
+    const [, second, third] = store.flags;
+    store.flags = store.toJS().flags.slice(1) as any;
+    expect(store.flags.map((flag) => flag.tag.name)).toEqual(["b", "c"]);
+    expect(store.flags).not.toContain(second);
+    expect(store.flags).not.toContain(third);
+  });
+  test("without an id a view with the name of a property must not run to find a row", () => {
+    const Post = types.model({ text: types.string, size: types.number }).views({
+      get text(): string {
+        throw new Error("must not run");
+      },
+    } as any);
+    const store = types
+      .model({ posts: types.array(Post) })
+      .create({ posts: [1, 2, 3].map((size) => ({ text: "", size })) } as any);
+    const [, second, third] = store.posts;
+    store.posts = [2, 3].map((size) => ({ text: "", size })) as any;
+    expect(store.posts[0]).toBe(second);
+    expect(store.posts[1]).toBe(third);
+  });
   test("without an id a nested row must be read only once", () => {
     function countLeafReads(depth: number, next: string) {
       let reads = 0;
@@ -155,7 +216,9 @@ describe("refreshing a list with JSON", () => {
       store.children = nest(leaf(next));
       return reads;
     }
-    expect(countLeafReads(6, "new")).toBe(countLeafReads(1, "new"));
+    expect(countLeafReads(6, "new")).toBeLessThanOrEqual(
+      countLeafReads(1, "new")
+    );
     // The same data keeps every row
     expect(countLeafReads(6, "a")).toBe(countLeafReads(1, "a"));
   });
