@@ -13,7 +13,7 @@ import {
 import { updateNode, type Write } from "@utils/updateNode";
 import type { Merge } from "@utils-types/Merge";
 import type { ParseJSON } from "@utils-types/ParseJSON";
-import type { ParseModel, ToModel } from "@utils-types/ParseModel";
+import type { CreatedModel, ToModel } from "@utils-types/ParseModel";
 import { MSSArray } from "./MSSArray";
 import { MSSConstant } from "./MSSConstant";
 import { MSSFrozen } from "./MSSFrozen";
@@ -53,12 +53,18 @@ export class MSSModel<
     );
   }
 
+  // `[object]` only changes the order in which TypeScript works. It accepts the block
+  // without reading its getters while `this` is still unknown, or all of them would be
+  // `any` as soon as another function of the block uses `this`.
   public views<T extends object>(
-    viewsList: T & ThisType<ToModel<Observables, Merge<Views, T>, Actions>>
-  ) {
-    return new MSSModel<Observables, Merge<Views, T>, Actions>(
+    ...viewsList:
+      | [T & ThisType<ToModel<Observables, Merge<Views, T>, Actions>>]
+      | [object]
+  ): MSSModel<Observables, Merge<Views, T>, Actions>;
+  public views(viewsList: object): MSSModel<Observables, any, Actions> {
+    return new MSSModel(
       this.currentObservables,
-      safeAssign({}, this.currentViews, viewsList) as any,
+      safeAssign({}, this.currentViews, viewsList),
       this.currentActions
     );
   }
@@ -66,7 +72,7 @@ export class MSSModel<
   public create(
     initialData: ParseJSON<this>,
     currentPath = ""
-  ): ParseModel<this> {
+  ): CreatedModel<this> {
     this.StoreObject ||= this.createStoreClass();
     return new this.StoreObject(initialData, currentPath) as any;
   }

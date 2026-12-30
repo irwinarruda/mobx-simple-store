@@ -1,20 +1,30 @@
 import type { MSSArray } from "@models/MSSArray";
 import type { MSSModel } from "@models/MSSModel";
 import type { MSSOptional } from "@models/MSSOptional";
-import type { IsAny } from "./IsAny";
-import type { NotNullableKeys } from "./NotNullableKeys";
-import type { NullableKeys } from "./NullableKeys";
 import type { Optional } from "./Optional";
+import type { Shape } from "./Shape";
 
-// The JSON of a model
-export type ToJSON<Observables, Views, IncludeViews = false> = {
-  [K in NotNullableKeys<Observables>]: ToJSONValue<
-    Observables[K],
-    IncludeViews
-  >;
-} & {
-  [K in NullableKeys<Observables>]?: ToJSONValue<Observables[K], IncludeViews>;
-} & (IncludeViews extends true ? ViewValues<Views> : unknown);
+// The JSON of a model. The editor writes the result of a condition out in full, so
+// people see plain JSON and not the types of the library. TypeScript compares stores
+// without choosing `IncludeViews`, and the question comes first in this direction, and
+// again next to the views, so that it does not need their types for that. Otherwise a
+// getter could not give `this` to a function that takes a store.
+export type ToJSON<
+  Observables,
+  Views,
+  IncludeViews = false,
+> = false extends IncludeViews
+  ? {
+      -readonly [K in keyof Shape<Observables>]: ToJSONValue<
+        Observables[K & keyof Observables]
+      >;
+    }
+  : {
+      -readonly [K in keyof Shape<Observables>]: ToJSONValue<
+        Observables[K & keyof Observables],
+        true
+      >;
+    } & (IncludeViews extends true ? ViewValues<Views> : unknown);
 
 // Views that take arguments have no value to export
 type ViewValues<Views> = {
@@ -25,16 +35,18 @@ type ViewValues<Views> = {
 
 // The JSON of any type. The brackets in `[T] extends [...]` keep unions together,
 // so that an array of `string | number` is not read as `string[] | number[]`.
-export type ToJSONValue<T, IncludeViews = false> =
-  IsAny<T> extends true
-    ? T
-    : [T] extends [MSSModel<infer O, infer V, any>]
-      ? ToJSON<O, V, IncludeViews>
-      : [T] extends [MSSArray<infer C>]
-        ? ToJSONValue<C, IncludeViews>[]
-        : [T] extends [MSSOptional<infer C, infer IncludeNull>]
-          ? Optional<ToJSONValue<C, IncludeViews>, IncludeNull>
-          : T;
+// The first check is only a shortcut for most properties, and it also keeps `any`.
+export type ToJSONValue<T, IncludeViews = false> = [T] extends [
+  string | number | boolean,
+]
+  ? T
+  : [T] extends [MSSModel<infer O, infer V, any>]
+    ? ToJSON<O, V, IncludeViews>
+    : [T] extends [MSSArray<infer C>]
+      ? ToJSONValue<C, IncludeViews>[]
+      : [T] extends [MSSOptional<infer C, infer IncludeNull>]
+        ? Optional<ToJSONValue<C, IncludeViews>, IncludeNull>
+        : T;
 
 export type ParseJSON<T, IncludeViews = false> =
   T extends MSSModel<infer O, infer V, any>

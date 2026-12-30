@@ -1,6 +1,6 @@
 import type { MSSModel } from "@models/MSSModel";
 import type { ParseJSON } from "@utils-types/ParseJSON";
-import type { ParseModel } from "@utils-types/ParseModel";
+import type { CreatedModel } from "@utils-types/ParseModel";
 
 export type CreateStoreParams<T extends MSSModel<any, any, any>> = {
   model: T;
@@ -12,8 +12,8 @@ export function createStore<T extends MSSModel<any, any, any>>({
   model,
   initialData,
   windowPropertyName,
-}: CreateStoreParams<T>): () => ParseModel<T> {
-  let _store: ParseModel<T>;
+}: CreateStoreParams<T>): () => CreatedModel<T> {
+  let _store: CreatedModel<T>;
   return () => {
     if (!_store) {
       _store = model.create(initialData, windowPropertyName || ".");

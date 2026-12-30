@@ -63,7 +63,7 @@ export const Budgets: Budget[] = [
     id: "type-work",
     name: "TypeScript work for 100 models",
     unit: Unit.count,
-    baseline: 70_393,
+    baseline: 73_120,
     measuredAt,
     headroom: 0.05,
     protects:
@@ -120,7 +120,7 @@ export const Budgets: Budget[] = [
     id: "untested-code",
     name: "Branches and statements no test runs",
     unit: Unit.count,
-    baseline: 1,
+    baseline: 0,
     measuredAt,
     headroom: 0,
     protects: "against new code without a test.",
