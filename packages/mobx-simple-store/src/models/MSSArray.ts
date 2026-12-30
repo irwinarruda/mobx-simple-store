@@ -141,28 +141,40 @@ export class MSSArray<Child> {
   // Rows of the list that come back as they are stay, new data updates the row that it is
   // about, and anything else becomes a new row
   private planRows(old: any[], items: any[], path: string, writes: Write[]) {
-    const takeModel = createTakeModel(old.slice());
+    // Most writes change a few rows of a large list, so the rows before and after those,
+    // which are in their place already, do not get a closer look
+    const start = countSameAtStart(old, items);
+    const left = old.slice(start);
+    const changed = items.slice(start);
+    const end = countSameAtEnd(left, changed);
+    left.length -= end;
+    changed.length -= end;
+    const takeModel = createTakeModel(left);
     // Before anything else, so that no data updates a row that comes back as it is
-    const isMoved = items.map((item) => isNode(item) && takeModel(item));
-    const findRow = this.createRowFinder(old);
-    return items.map((item, index) => {
-      if (isMoved[index]) {
-        return item;
+    const isMoved = changed.map((item) => isNode(item) && takeModel(item));
+    const findRow = this.createRowFinder(old, left);
+    changed.forEach((item, offset) => {
+      if (isMoved[offset]) {
+        return;
       }
+      const index = start + offset;
       const itemPath = joinPaths(path, index);
       const row = findRow(item, index);
       const { length } = writes;
       if (this.planRow(row, item, itemPath, writes, takeModel)) {
-        return row;
+        items[index] = row;
+        return;
       }
       // The row does not stay, so nothing is written to it
       writes.length = length;
-      return this.createRow(item, itemPath);
+      items[index] = this.createRow(item, itemPath);
     });
+    return items;
   }
 
-  // Data is about the row with its `id`, or without one, about the row in its place
-  private createRowFinder(rows: any[]) {
+  // Data is about the row with its `id`, or without one, about the row in its place. `left`
+  // has the rows that did not come back, the only ones that data can be about.
+  private createRowFinder(rows: any[], left: any[]) {
     let rowsById: Map<unknown, any> | undefined;
     return (item: any, index: number) => {
       const id = this.model.getId(item);
@@ -170,7 +182,7 @@ export class MSSArray<Child> {
       if (isNullOrUndefined(id) || this.model.getId(rows[index]) === id) {
         return rows[index];
       }
-      rowsById ??= new Map(rows.map((row) => [this.model.getId(row), row]));
+      rowsById ??= new Map(left.map((row) => [this.model.getId(row), row]));
       return rowsById.get(id);
     };
   }
@@ -245,6 +257,28 @@ function hasSameItems(items: any[], data: any) {
     items.length === data.length &&
     items.every((item, index) => Object.is(item, data[index]))
   );
+}
+
+// Loops, because these go through a whole large list for one row that changes
+function countSameAtStart(old: any[], items: any[]) {
+  const max = Math.min(old.length, items.length);
+  let count = 0;
+  while (count < max && old[count] === items[count]) {
+    count++;
+  }
+  return count;
+}
+
+function countSameAtEnd(old: any[], items: any[]) {
+  const max = Math.min(old.length, items.length);
+  let count = 0;
+  while (
+    count < max &&
+    old[old.length - 1 - count] === items[items.length - 1 - count]
+  ) {
+    count++;
+  }
+  return count;
 }
 
 // Any object is read as a list of models, because some servers send `{}` for an empty
