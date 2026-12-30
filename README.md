@@ -132,8 +132,10 @@ type CarJSON = ParseJSON<typeof Car>; // the plain data
 type CarModel = ParseModel<typeof Car>; // the store, with views and actions
 
 const car = Car.create({ name: "Fusca", price: 9000, tags: ["blue"] });
-car.toJS!(); // back to plain JSON. It is always there, the ! is only for TypeScript
+car.toJS(); // back to plain JSON
 ```
+
+Every model and list has `toJS`. TypeScript only asks for a `!` where you can also assign plain JSON: on a list, as in `garage.cars.toJS!()`, and on a model without views or actions that is inside another one or typed as a `ParseModel`.
 
 | Type | What it holds |
 | --- | --- |
@@ -147,6 +149,23 @@ car.toJS!(); // back to plain JSON. It is always there, the ! is only for TypeSc
 | `types.constant<T>()` | A value that MobX does not observe |
 | `types.compose(A, B, …)` | One model with everything from the others |
 
+A model can hold itself, for folders or comments. Write that property as a getter, and give a return type to the views that go down the tree:
+
+```ts
+const Folder = types
+  .model({
+    name: types.string,
+    get folders() {
+      return types.array(Folder);
+    },
+  })
+  .views({
+    get count(): number {
+      return this.folders.reduce((sum, folder) => sum + folder.count, 1);
+    },
+  });
+```
+
 Creating a model without required data throws, with the path to it: `[mobx-simple-store] Error at /cars[0]: Missing data for property "price"`. Writing incomplete JSON throws the same way and changes nothing, even when the missing data is deep inside it, because everything is checked before anything is written.
 
 What a write does depends on what you give it:
@@ -154,6 +173,7 @@ What a write does depends on what you give it:
 - **Plain JSON** updates the model that is already there, so whoever holds it sees the new values. A list keeps being the same list, and its rows are matched by their `id`, as described below.
 - **A model or list from a store** is copied into a new one. That is why swapping works: `[list[0], list[1]] = [list[1], list[0]]`.
 - **A reordered or filtered list** assigned back to itself keeps the same models.
+- **The items a list already has**, in the same order, change nothing, so nothing is drawn again. This includes `types.frozen` objects edited in place: put a new object in the list instead.
 
 When you assign JSON to a list, a row whose `id` is already there is updated in place, wherever it moved to, and only what changed is written. So a refresh draws again only the rows that changed. The `id` is any property with that name, except a view. A row without one, or with a `null` one, is kept only if the data in its place is equal, and becomes a new model otherwise. So does a row with a `types.constant` that changed.
 
@@ -175,6 +195,8 @@ This also means that a refresh writes over a row that somebody holds:
 - **To undo a write or compare with it**, save `shop.products.toJS!()` before it. The models you saved with `slice()` are the ones that change.
 
 Only an assignment matches rows. `push`, `splice` and the other methods of the list always create new models from JSON.
+
+A list also has three methods from MobX. They are always there, and need the same `!` in TypeScript as `toJS`: `garage.cars.clear!()`, `garage.cars.remove!(car)` and `garage.cars.replace!(json)`.
 
 Two things to know about the data:
 
@@ -205,10 +227,9 @@ const DoubleCounter = Counter.views({
 
 `.views()` and `.actions()` return a new model, so always use the returned one.
 
-TypeScript needs some help in three cases:
+TypeScript needs some help in two cases:
 
 - A function that sometimes returns `this`, or returns a copy like `{ ...this }`, needs an explicit return type.
-- If a callback argument inside a getter is an implicit `any`, move the getter to its own `.views` block or give it a return type.
 - Assigning JSON to a model that has views or actions needs `cast(json)`, because the JSON has neither. `push` takes JSON as it is.
 
 ### Async actions
@@ -543,7 +564,7 @@ pnpm bench
 | `.views((self) => ({ … }))` | `.views({ … })`, with `this` |
 | `.actions((self) => ({ … }))` | `.actions({ … })`, with `this` |
 | `flow(function* () { … })` | `*method() { … }` |
-| `getSnapshot(store)` | `store.toJS!()` |
+| `getSnapshot(store)` | `store.toJS()` |
 | `applySnapshot(store.child, json)` | `this.child = cast(json)` inside an action |
 | `Instance<typeof Model>` | `ParseModel<typeof Model>` |
 | `SnapshotIn<typeof Model>` | `ParseJSON<typeof Model>` |

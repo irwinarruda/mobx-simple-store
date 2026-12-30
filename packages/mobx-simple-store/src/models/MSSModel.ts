@@ -1,4 +1,6 @@
+import { asyncAction } from "@utils/asyncAction";
 import { createStoreClass } from "@utils/createStoreClass";
+import { isGenerator } from "@utils/isGenerator";
 import { mssError } from "@utils/mssError";
 import { safeAssign } from "@utils/safeAssign";
 import {
@@ -10,7 +12,7 @@ import {
 import { updateNode, type Write } from "@utils/updateNode";
 import type { Merge } from "@utils-types/Merge";
 import type { ParseJSON } from "@utils-types/ParseJSON";
-import type { ParseModel, ToModel } from "@utils-types/ParseModel";
+import type { CreatedModel, ToModel } from "@utils-types/ParseModel";
 import { MSSArray } from "./MSSArray";
 import { MSSConstant } from "./MSSConstant";
 import { MSSFrozen } from "./MSSFrozen";
@@ -36,19 +38,32 @@ export class MSSModel<
   public actions<T extends object>(
     actionsList: T & ThisType<ToModel<Observables, Views, Merge<Actions, T>>>
   ) {
+    // Generators are wrapped here, once, so that every store of the model shares them
+    const actions: any = { ...this.currentActions, ...actionsList };
+    for (const name of Object.keys(actions)) {
+      if (isGenerator(actions[name])) {
+        actions[name] = asyncAction(name, actions[name]);
+      }
+    }
     return new MSSModel<Observables, Views, Merge<Actions, T>>(
       this.currentObservables,
       this.currentViews,
-      { ...this.currentActions, ...actionsList } as any
+      actions
     );
   }
 
+  // `[object]` only changes the order in which TypeScript works. It accepts the block
+  // without reading its getters while `this` is still unknown, or all of them would be
+  // `any` as soon as another function of the block uses `this`.
   public views<T extends object>(
-    viewsList: T & ThisType<ToModel<Observables, Merge<Views, T>, Actions>>
-  ) {
-    return new MSSModel<Observables, Merge<Views, T>, Actions>(
+    ...viewsList:
+      | [T & ThisType<ToModel<Observables, Merge<Views, T>, Actions>>]
+      | [object]
+  ): MSSModel<Observables, Merge<Views, T>, Actions>;
+  public views(viewsList: object): MSSModel<Observables, any, Actions> {
+    return new MSSModel(
       this.currentObservables,
-      safeAssign({}, this.currentViews, viewsList) as any,
+      safeAssign({}, this.currentViews, viewsList),
       this.currentActions
     );
   }
@@ -56,7 +71,7 @@ export class MSSModel<
   public create(
     initialData: ParseJSON<this>,
     currentPath = ""
-  ): ParseModel<this> {
+  ): CreatedModel<this> {
     this.StoreObject ||= this.createStoreClass();
     return new this.StoreObject(initialData, currentPath) as any;
   }
