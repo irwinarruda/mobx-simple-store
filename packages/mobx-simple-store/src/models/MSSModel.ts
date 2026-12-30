@@ -20,44 +20,39 @@ export class MSSModel<
   Views extends object,
   Actions extends object,
 > {
-  private currentObservables: Observables;
-  private currentViews: Views;
-  private currentActions: Actions;
-  private userActions: Actions;
-  private viewDescriptors: Record<string, PropertyDescriptor>;
-  private hiddenKeys: string[];
+  private blueprint?: ReturnType<typeof this.createBlueprint>;
 
+  // Each block has some of the views, and all of them together have every one
   constructor(
-    initialObservables: Observables,
-    initialViews?: Views,
-    initialActions?: Actions
-  ) {
-    this.currentObservables = initialObservables;
-    this.currentViews = initialViews || ({} as Views);
-    const currentViewsClosure = this.currentViews;
-    this.viewDescriptors = Object.getOwnPropertyDescriptors(this.currentViews);
-    for (const view of Object.values(this.viewDescriptors)) {
+    private observables: Observables,
+    private viewBlocks: Views[] = [],
+    private userActions = {} as Actions
+  ) {}
+
+  // What all the stores of a model share. The first store makes it, because most models
+  // are only a step on the way to the next one and never have a store.
+  private createBlueprint() {
+    const observables = this.observables as Record<string, any>;
+    const blocks = this.viewBlocks as unknown as [object];
+    const views: object = safeAssign({}, ...blocks);
+    const viewDescriptors: PropertyDescriptorMap =
+      Object.getOwnPropertyDescriptors(views);
+    for (const view of Object.values(viewDescriptors)) {
       // MobX hides getters and actions in the same way
       view.enumerable = false;
     }
-    this.hiddenKeys = Object.keys(initialObservables).map(hiddenKey);
-    this.userActions = initialActions || ({} as Actions);
-    this.currentActions = {
+    const defaultActions = {
       toJS(args?: { includeViews?: boolean }) {
         const self = this as any;
         const data = {} as ParseJSON<MSSModel<Observables, any, any>>;
-        for (const key of Object.keys(initialObservables as any)) {
+        for (const key of Object.keys(observables)) {
           const value = self[key];
           data[key as keyof typeof data] = isNode(value)
             ? value.toJS(args)
             : value;
         }
-        if (
-          !isNullOrUndefined(currentViewsClosure) &&
-          !isNullOrUndefined(args) &&
-          args!.includeViews
-        ) {
-          for (const key of Object.keys(currentViewsClosure as any)) {
+        if (args?.includeViews) {
+          for (const key of Object.keys(views)) {
             const value = self[key];
             if (typeof value !== "function") {
               data[key as keyof typeof data] = value;
@@ -68,7 +63,6 @@ export class MSSModel<
       },
       _hydrate(data: any, currentPath?: string) {
         const self = this as any;
-        const observables = initialObservables as any;
         const keys = Object.keys(observables);
         // Before any write, so that a model with missing data keeps its old values
         for (const key of keys) {
@@ -83,8 +77,17 @@ export class MSSModel<
           self[key] = data[key];
         }
       },
-      ...this.userActions,
-    } as unknown as Actions;
+    };
+    const actions: Record<string, any> = Object.assign(
+      defaultActions,
+      this.userActions
+    );
+    const hiddenKeys = Object.keys(observables).map(hiddenKey);
+    return { actions, viewDescriptors, hiddenKeys };
+  }
+
+  private getBlueprint() {
+    return (this.blueprint ??= this.createBlueprint());
   }
 
   // `actions` and `views` return a new model, so models that start from the same base
@@ -94,9 +97,9 @@ export class MSSModel<
     actionsList: T & ThisType<ToModel<Observables, Views, Merge<Actions, T>>>
   ) {
     return new MSSModel<Observables, Views, Merge<Actions, T>>(
-      this.currentObservables,
-      this.currentViews,
-      { ...this.userActions, ...actionsList } as any
+      this.observables,
+      this.viewBlocks,
+      Object.assign({}, this.userActions, actionsList) as any
     );
   }
 
@@ -104,8 +107,8 @@ export class MSSModel<
     viewsList: T & ThisType<ToModel<Observables, Merge<Views, T>, Actions>>
   ) {
     return new MSSModel<Observables, Merge<Views, T>, Actions>(
-      this.currentObservables,
-      safeAssign({}, this.currentViews, viewsList) as any,
+      this.observables,
+      [...this.viewBlocks, viewsList] as any,
       this.userActions
     );
   }
@@ -114,10 +117,11 @@ export class MSSModel<
     initialData: ParseJSON<this>,
     currentPath = ""
   ): ParseModel<this> {
+    const { actions, viewDescriptors, hiddenKeys } = this.getBlueprint();
     const observableData = {} as any;
     const observableOptions = {} as any;
     for (const [name, instance] of Object.entries<any>(
-      this.currentObservables as Record<string, any>
+      this.observables as Record<string, any>
     )) {
       const initialValue = initialData[name as keyof ParseJSON<this>];
       validateRequired(instance, name, initialData, currentPath);
@@ -133,18 +137,18 @@ export class MSSModel<
       });
     }
 
-    for (const key of Object.keys(this.currentActions as Record<string, any>)) {
-      observableData[key] = this.currentActions[key as keyof Actions];
-      if (isGenerator(this.currentActions[key as keyof Actions])) {
+    for (const key of Object.keys(actions)) {
+      observableData[key] = actions[key];
+      if (isGenerator(actions[key])) {
         observableOptions[key] = flow;
       } else {
         observableOptions[key] = action;
       }
     }
 
-    Object.defineProperties(observableData, this.viewDescriptors);
-    for (const key of Object.keys(this.viewDescriptors)) {
-      if (typeof this.viewDescriptors[key].value === "function") {
+    Object.defineProperties(observableData, viewDescriptors);
+    for (const key of Object.keys(viewDescriptors)) {
+      if (typeof viewDescriptors[key].value === "function") {
         // A view that takes arguments has no single value to cache. `false` also
         // clears the option of an action with the same name.
         observableOptions[key] = false;
@@ -160,7 +164,7 @@ export class MSSModel<
     );
     // MobX makes every observable enumerable, and only the public names should be
     // seen by JSON.stringify and by copies like `{ ...store }`
-    for (const key of this.hiddenKeys) {
+    for (const key of hiddenKeys) {
       if (key in store) {
         Object.defineProperty(store, key, { enumerable: false });
       }
@@ -170,9 +174,9 @@ export class MSSModel<
 
   public getProperties() {
     return {
-      observables: this.currentObservables,
+      observables: this.observables,
       actions: this.userActions,
-      views: this.currentViews,
+      viewBlocks: this.viewBlocks,
     };
   }
 

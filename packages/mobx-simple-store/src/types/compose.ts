@@ -1,5 +1,4 @@
 import { MSSModel } from "@models/MSSModel";
-import { safeAssign } from "@utils/safeAssign";
 import type { Merge } from "@utils-types/Merge";
 
 type AnyModel = MSSModel<any, any, any>;
@@ -26,19 +25,19 @@ export function compose<Models extends [AnyModel, AnyModel, ...AnyModel[]]>(
 ): Compose<Models>;
 
 export function compose(...models: AnyModel[]) {
-  const modelData = { observables: {}, actions: {}, views: {} } as any;
+  const modelData = { observables: {}, actions: {}, viewBlocks: [] } as any;
   for (const model of models) {
-    const { observables, actions, views } = model.getProperties();
+    const { observables, actions, viewBlocks } = model.getProperties();
     Object.assign(modelData.observables, observables);
     Object.assign(modelData.actions, actions);
-    safeAssign(modelData.views, views);
+    modelData.viewBlocks.push(...viewBlocks);
   }
   // A custom toJS or _hydrate only knows about its own model
   delete modelData.actions.toJS;
   delete modelData.actions._hydrate;
   return new MSSModel(
     modelData.observables,
-    modelData.views,
+    modelData.viewBlocks,
     modelData.actions
   );
 }

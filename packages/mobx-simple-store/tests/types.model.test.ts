@@ -418,4 +418,101 @@ describe("types.model", () => {
     expect(store.am[0]).toHaveProperty("timesSix");
     expect(store.am[0].n).toBe(1);
   });
+  test("the views of a model must be read once, by its first store", () => {
+    const reads: string[] = [];
+    function spy<T extends object>(name: string, views: T) {
+      return new Proxy(views, {
+        ownKeys(target) {
+          reads.push(name);
+          return Reflect.ownKeys(target);
+        },
+      });
+    }
+    const Named = types.model({ name: types.string }).views(
+      spy("named", {
+        get size(): number {
+          return (this as any).name.length;
+        },
+      })
+    );
+    const Car = types
+      .compose(Named, types.model({ year: types.number }))
+      .views(spy("car", { wheels: () => 4 }))
+      .actions({ any() {} });
+    expect(reads).toStrictEqual([]);
+    expect(Car.create({ name: "a", year: 1 }).size).toBe(1);
+    expect(Car.create({ name: "bc", year: 2 }).size).toBe(2);
+    expect(reads).toStrictEqual(["named", "car"]);
+  });
+  test("a model that already has a store can still be extended", () => {
+    const Base = types.model({ n: types.number }).views({
+      get double() {
+        return this.n * 2;
+      },
+    });
+    const base = Base.create({ n: 1 });
+    const Extended = Base.views({
+      get triple() {
+        return this.n * 3;
+      },
+    }).actions({
+      add() {
+        this.n += 1;
+      },
+    });
+    const extended = Extended.create({ n: 1 });
+    extended.add();
+    expect(extended.toJS!({ includeViews: true })).toStrictEqual({
+      n: 2,
+      double: 4,
+      triple: 6,
+    });
+    for (const store of [base, Base.create({ n: 1 })]) {
+      expect(store).not.toHaveProperty("add");
+      expect(store.toJS!({ includeViews: true })).toStrictEqual({
+        n: 1,
+        double: 2,
+      });
+    }
+  });
+  test("the last block with a view must win, also in types.compose", () => {
+    const First = types.model({ n: types.number }).views({
+      get label() {
+        return `first ${this.n}`;
+      },
+    });
+    const Second = First.views({
+      get label() {
+        return `second ${this.n}`;
+      },
+    });
+    const composed = types.compose(Second, First);
+    expect(First.create({ n: 1 }).label).toBe("first 1");
+    expect(Second.create({ n: 1 }).label).toBe("second 1");
+    expect(composed.create({ n: 1 }).label).toBe("first 1");
+    expect(types.compose(First, Second).create({ n: 1 }).label).toBe(
+      "second 1"
+    );
+  });
+  test("a first store that fails must not break the next one", () => {
+    const Point = types
+      .model({ x: types.number, y: types.number })
+      .views({
+        get sum() {
+          return this.x + this.y;
+        },
+      })
+      .actions({
+        move() {
+          this.x += 1;
+        },
+      });
+    expect(() => Point.create({ x: 1 } as any)).toThrow(
+      'Missing data for property "y"'
+    );
+    const store = Point.create({ x: 1, y: 2 });
+    store.move();
+    expect(store.sum).toBe(4);
+    expect(store.toJS!()).toStrictEqual({ x: 2, y: 2 });
+  });
 });
