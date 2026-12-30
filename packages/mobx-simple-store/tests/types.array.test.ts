@@ -1,5 +1,5 @@
+import { inspect } from "node:util";
 import { autorun, runInAction } from "mobx";
-import { inspect } from "util";
 
 import { types } from "../src";
 

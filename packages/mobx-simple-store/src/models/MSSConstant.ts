@@ -1,4 +1,4 @@
-import { SetObservableParams } from "@utils-types/SetObservableParams";
+import type { SetObservableParams } from "@utils-types/SetObservableParams";
 
 export class MSSConstant {
   public static isConstant(value: any): value is MSSConstant {

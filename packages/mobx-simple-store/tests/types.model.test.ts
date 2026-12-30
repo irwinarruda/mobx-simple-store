@@ -1,6 +1,5 @@
-import { autorun, runInAction } from "mobx";
-
 import { hiddenKey } from "@utils/hiddenKey";
+import { autorun, runInAction } from "mobx";
 import { cast, types } from "../src";
 
 const model = types
@@ -247,7 +246,10 @@ describe("types.model", () => {
     }).toThrow('at /first: Missing data for property "name"');
   });
   test("copies made inside a reaction must keep following the original", () => {
-    const Car = types.model({ name: types.string, tags: types.array(types.string) });
+    const Car = types.model({
+      name: types.string,
+      tags: types.array(types.string),
+    });
     const store = types
       .model({
         index: types.number,

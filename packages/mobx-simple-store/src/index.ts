@@ -1,11 +1,11 @@
 export * from "./types";
-export * from "./utils-types/Optional";
-export * from "./utils-types/ObservableArray";
-export * from "./utils-types/ParseActions";
-export { ParseJSON } from "./utils-types/ParseJSON";
-export { ParseModel } from "./utils-types/ParseModel";
 export * from "./utils/cast";
 export * from "./utils/createStore";
 export * from "./utils/isNullOrUndefined";
 export * from "./utils/safeAssign";
 export * from "./utils/toGenerator";
+export * from "./utils-types/ObservableArray";
+export * from "./utils-types/Optional";
+export * from "./utils-types/ParseActions";
+export { ParseJSON } from "./utils-types/ParseJSON";
+export { ParseModel } from "./utils-types/ParseModel";

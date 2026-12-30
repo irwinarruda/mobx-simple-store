@@ -148,10 +148,7 @@ const Kinds: Record<KindName, unknown> = {
   model: Point,
   maybeNullModel: types.maybeNull(Point),
   composedModel: types
-    .compose(
-      types.model({ x: types.number }),
-      types.model({ y: types.number })
-    )
+    .compose(types.model({ x: types.number }), types.model({ y: types.number }))
     .views({
       get sum() {
         return this.x + this.y;

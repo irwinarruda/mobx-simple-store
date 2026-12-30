@@ -1,0 +1,5 @@
+{
+  "extends": "../packages/benchmark/tsconfig.json",
+  "compilerOptions": { "noUnusedLocals": true, "noUnusedParameters": true },
+  "include": ["."]
+}

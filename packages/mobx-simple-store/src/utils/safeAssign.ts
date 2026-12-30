@@ -27,7 +27,7 @@ export function safeAssign<T, A, B, C, D, E, F>(
 ): T & A & B & C & D & E & F;
 
 export function safeAssign(ob: any, ...o: any[]) {
-  for (let obj of o) {
+  for (const obj of o) {
     if (typeof obj !== "undefined")
       Object.defineProperties(ob, Object.getOwnPropertyDescriptors(obj));
   }

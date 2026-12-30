@@ -5,6 +5,7 @@
   "keywords": [],
   "author": "irwinarruda",
   "license": "MIT",
+  "type": "module",
   "workspaces": [
     "packages/*"
   ],
@@ -12,13 +13,22 @@
     "mss": "pnpm -C packages/mobx-simple-store",
     "sandbox": "pnpm -C packages/sandbox",
     "dev": "concurrently \"pnpm mss dev\" \"pnpm sandbox dev\"",
+    "lint": "biome check --error-on-warnings .",
+    "lint:fix": "biome check --write .",
+    "typecheck": "pnpm mss typecheck && pnpm -C packages/benchmark typecheck && tsc -p scripts",
     "test": "pnpm mss test",
+    "test:mobx-6": "pnpm mss test:mobx-6",
+    "test:gates": "node --test \"scripts/gates/*.test.ts\"",
     "build": "pnpm mss build",
+    "gates": "pnpm test && pnpm build && node scripts/gates/check-gates.ts",
     "bench": "pnpm build && pnpm -C packages/benchmark bench && pnpm -C packages/benchmark report",
     "deploy_package": "pnpm publish packages/mobx-simple-store --no-git-checks"
   },
   "devDependencies": {
-    "concurrently": "^10.1.0"
+    "@biomejs/biome": "^2.6.12",
+    "@types/node": "^26.6.12",
+    "concurrently": "^10.1.0",
+    "typescript": "^6.0.3"
   },
   "packageManager": "pnpm@9.0.6"
 }

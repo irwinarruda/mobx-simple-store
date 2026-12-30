@@ -1,6 +1,6 @@
 import { MSSModel } from "@models/MSSModel";
-import { Merge } from "@utils-types/Merge";
 import { safeAssign } from "@utils/safeAssign";
+import type { Merge } from "@utils-types/Merge";
 
 type AnyModel = MSSModel<any, any, any>;
 
@@ -12,7 +12,7 @@ type ComposeActions<A, B> = {
 type Compose<Models> = Models extends [
   MSSModel<infer AO, infer AV, infer AA>,
   MSSModel<infer BO, infer BV, infer BA>,
-  ...infer Rest
+  ...infer Rest,
 ]
   ? Compose<
       [MSSModel<Merge<AO, BO>, Merge<AV, BV>, ComposeActions<AA, BA>>, ...Rest]
@@ -27,7 +27,7 @@ export function compose<Models extends [AnyModel, AnyModel, ...AnyModel[]]>(
 
 export function compose(...models: AnyModel[]) {
   const modelData = { observables: {}, actions: {}, views: {} } as any;
-  for (let model of models) {
+  for (const model of models) {
     const { observables, actions, views } = model.getProperties();
     Object.assign(modelData.observables, observables);
     Object.assign(modelData.actions, actions);

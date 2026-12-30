@@ -1,6 +1,6 @@
-import { MSSModel } from "@models/MSSModel";
-import { ParseJSON } from "@utils-types/ParseJSON";
-import { ParseModel } from "@utils-types/ParseModel";
+import type { MSSModel } from "@models/MSSModel";
+import type { ParseJSON } from "@utils-types/ParseJSON";
+import type { ParseModel } from "@utils-types/ParseModel";
 
 export type CreateStoreParams<T extends MSSModel<any, any, any>> = {
   model: T;

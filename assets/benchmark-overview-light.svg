@@ -6,8 +6,8 @@
 <text x="268" y="14" fill="#21272D" font-size="13" font-weight="400" text-anchor="start">mobx-state-tree</text>
 <text x="0" y="58" fill="#21272D" font-size="15" font-weight="600" text-anchor="start">Bundle size</text>
 <text x="0" y="77" fill="#59636E" font-size="12" font-weight="400" text-anchor="start">What a typical store imports, gzip, without MobX</text>
-<path d="M0 89H36.422122238511704Q40.422122238511704 89 40.422122238511704 93V103Q40.422122238511704 107 36.422122238511704 107H0Z" fill="#2E9E44"/>
-<text x="48.422122238511704" y="103" fill="#21272D" font-size="13" font-weight="600" text-anchor="start">2.4 kB</text>
+<path d="M0 89H35.92164197967747Q39.92164197967747 89 39.92164197967747 93V103Q39.92164197967747 107 35.92164197967747 107H0Z" fill="#2E9E44"/>
+<text x="47.92164197967747" y="103" fill="#21272D" font-size="13" font-weight="600" text-anchor="start">2.4 kB</text>
 <path d="M0 113H326Q330 113 330 117V127Q330 131 326 131H0Z" fill="#8B6FD6"/>
 <text x="338" y="127" fill="#21272D" font-size="13" font-weight="600" text-anchor="start">19.8 kB</text>
 <line x1="0" y1="86" x2="0" y2="134" stroke="#D1D9E0"/>

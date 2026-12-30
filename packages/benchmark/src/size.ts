@@ -1,7 +1,7 @@
-import { build } from "esbuild";
 import { brotliCompressSync, gzipSync } from "node:zlib";
+import { build } from "esbuild";
 
-const Entries = {
+export const Entries = {
   "mobx-simple-store": {
     typical: `export { types, toGenerator } from "mobx-simple-store"`,
     all: `export * from "mobx-simple-store"`,
@@ -16,14 +16,14 @@ const Entries = {
   },
 };
 
-async function getSize(name: string, contents: string) {
+export async function getSize(contents: string, external: string[]) {
   const { outputFiles } = await build({
     stdin: { contents, resolveDir: import.meta.dirname },
     bundle: true,
     minify: true,
     write: false,
     format: "esm",
-    external: name === "mobx" ? [] : ["mobx"],
+    external,
     define: { "process.env.NODE_ENV": '"production"' },
   });
   const code = outputFiles[0].contents;
@@ -37,9 +37,10 @@ async function getSize(name: string, contents: string) {
 export async function measureSizes() {
   const sizes: Record<string, Record<string, unknown>> = {};
   for (const [name, entries] of Object.entries(Entries)) {
+    const external = name === "mobx" ? [] : ["mobx"];
     sizes[name] = {
-      typical: await getSize(name, entries.typical),
-      all: await getSize(name, entries.all),
+      typical: await getSize(entries.typical, external),
+      all: await getSize(entries.all, external),
     };
   }
   return sizes;

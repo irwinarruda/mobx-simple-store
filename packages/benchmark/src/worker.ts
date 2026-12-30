@@ -1,11 +1,10 @@
 import { autorun } from "mobx";
-
-import { createRefreshedRows, KindScenarios, Scenarios } from "./scenarios.ts";
-import type { Scenario } from "./scenarios.ts";
-import { KindMemoryCases, measureMemory, MemoryCases } from "./memory.ts";
-import type { Library } from "./types.ts";
 import { createRows } from "./data.ts";
+import { KindMemoryCases, MemoryCases, measureMemory } from "./memory.ts";
 import { readRows } from "./read.ts";
+import type { Scenario } from "./scenarios.ts";
+import { createRefreshedRows, KindScenarios, Scenarios } from "./scenarios.ts";
+import type { Library } from "./types.ts";
 
 const WarmupTime = 250;
 const WarmupSamples = 3;
@@ -73,12 +72,12 @@ function countRedraws(library: Library) {
   readRows(store);
   const before = store.rows.slice();
   let changes = 0;
-  before.forEach((row) =>
+  for (const row of before) {
     autorun(() => {
       row.price;
       changes++;
-    })
-  );
+    });
+  }
   changes = 0;
   store.load(createRefreshedRows(0));
   const replaced = store.rows.filter((row, i) => row !== before[i]).length;

@@ -8,13 +8,7 @@ import {
   toJS,
 } from "mobx";
 
-import type {
-  Customer,
-  Item,
-  Library,
-  Order,
-  Row,
-} from "../types.ts";
+import type { Customer, Item, Library, Order, Row } from "../types.ts";
 
 // The control: the same stores written by hand, with no library on top of MobX.
 class RowModel {

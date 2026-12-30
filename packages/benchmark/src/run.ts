@@ -1,10 +1,8 @@
-import { execFile } from "node:child_process";
-import { build } from "esbuild";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { isDeepStrictEqual, parseArgs, promisify } from "node:util";
 import os from "node:os";
 import path from "node:path";
+import { isDeepStrictEqual, parseArgs } from "node:util";
 
 import { createRandom } from "./data.ts";
 import { KindMemoryCases, MemoryCases } from "./memory.ts";
@@ -12,17 +10,15 @@ import { KindScenarios, Scenarios } from "./scenarios.ts";
 import { measureSizes } from "./size.ts";
 import { getMedian, shuffle } from "./stats.ts";
 import { measureTypes } from "./typecheck.ts";
-import { LibraryNames, type ModeName, ModeNames } from "./types.ts";
+import { LibraryNames, type ModeName } from "./types.ts";
+import { BuildFolder, buildWorkers, type Job, runJob } from "./workers.ts";
 
-const execFileAsync = promisify(execFile);
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: { only: { type: "string", default: "" } },
 });
 const only = values.only.split(",").filter(Boolean);
 const Root = path.join(import.meta.dirname, "..");
-// Inside the package, so the files it generates can import the libraries
-const BuildFolder = path.join(Root, "dist");
 const ResultsFolder = path.join(Root, "results");
 const Rounds = Number(process.env.ROUNDS ?? 8);
 const DevelopmentRounds = 6;
@@ -35,57 +31,16 @@ const DevelopmentScenarios = [
 ];
 
 type Times = Record<ModeName, Record<string, Record<string, number[]>>>;
-type Job = { library: string; mode: ModeName; task: string; name: string };
 
 // `--only` measures some scenarios again and keeps the results of the others
 function isIncluded({ name }: { name: string }) {
   return only.length === 0 || only.includes(name);
 }
 
-// Bundled as an app would be. MobX and MST read `process.env` while they run, which is
-// slow in Node and does not exist in a browser, where the bundler replaces it.
-async function buildWorkers() {
-  for (const library of [...LibraryNames, "plain"]) {
-    for (const mode of ModeNames) {
-      await build({
-        stdin: {
-          contents: `
-            import { library } from "./libraries/${library}.ts";
-            import { work } from "./worker.ts";
-            await work(library);`,
-          resolveDir: import.meta.dirname,
-        },
-        bundle: true,
-        format: "esm",
-        external: ["node:*"],
-        target: "esnext",
-        outfile: path.join(BuildFolder, `${library}.${mode}.mjs`),
-        define: {
-          "process.env.NODE_ENV": JSON.stringify(mode),
-          "process.env": "undefined",
-        },
-      });
-    }
-  }
-}
-
-// Every measure has its own process, so one never warms up or fills the heap of another
-async function runJob({ library, mode, task, name }: Job) {
-  const { stdout } = await execFileAsync(
-    process.execPath,
-    [
-      "--expose-gc",
-      "--max-old-space-size=8192",
-      path.join(BuildFolder, `${library}.${mode}.mjs`),
-      task,
-      name,
-    ],
-    { maxBuffer: 1024 ** 3 }
-  );
-  return JSON.parse(stdout);
-}
-
-async function runInParallel(jobs: Job[], onResult: (job: Job, output: any) => void) {
+async function runInParallel(
+  jobs: Job[],
+  onResult: (job: Job, output: any) => void
+) {
   const queue = jobs.slice();
   await Promise.all(
     Array.from({ length: os.availableParallelism() }, async () => {
@@ -157,8 +112,9 @@ async function verify() {
 // One process at a time and in a random order, so a slow moment of the machine
 // does not fall on a single library
 async function measureTimes() {
-  const jobs: Job[] = [...Scenarios, ...KindScenarios].filter(isIncluded).flatMap(
-    ({ name, group }) =>
+  const jobs: Job[] = [...Scenarios, ...KindScenarios]
+    .filter(isIncluded)
+    .flatMap(({ name, group }) =>
       LibraryNames.filter(
         (library) => library !== "mobx" || group !== "Property types"
       ).map((library) => ({
@@ -167,7 +123,7 @@ async function measureTimes() {
         task: "time",
         name,
       }))
-  );
+    );
   const developmentJobs: Job[] = DevelopmentScenarios.filter((name) =>
     isIncluded({ name })
   ).flatMap((name) =>
@@ -215,7 +171,12 @@ async function measureMemory() {
         .filter((library) => library !== "mobx" || !name.startsWith("kind:"))
         // The largest case takes a minute and its size barely changes between runs
         .filter(() => round === 0 || name !== "rows100000")
-        .map((library) => ({ library, mode: "production", task: "memory", name }))
+        .map((library) => ({
+          library,
+          mode: "production",
+          task: "memory",
+          name,
+        }))
     )
   ) as Job[];
   const memory: Record<string, Record<string, any[]>> = {};

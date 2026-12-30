@@ -1,6 +1,5 @@
+import type { SetObservableParams } from "@utils-types/SetObservableParams";
 import { isObservableArray, untracked } from "mobx";
-
-import { SetObservableParams } from "@utils-types/SetObservableParams";
 import { hiddenKey } from "./hiddenKey";
 import { isNode } from "./isNode";
 import { isNullOrUndefined } from "./isNullOrUndefined";

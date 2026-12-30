@@ -1,13 +1,12 @@
-import { ParseJSON, ParseModel, toGenerator, types } from "../src";
+import { type ParseJSON, type ParseModel, toGenerator, types } from "../src";
 
 // ts-jest also checks the types here: a wrong type or an unused `@ts-expect-error` fails the test
-type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B
-  ? 1
-  : 2
-  ? true
-  : false;
+type Equal<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+    ? true
+    : false;
 
-function expectType<T extends true>() {}
+function expectType<_T extends true>() {}
 
 describe("actions and views", () => {
   test("functions of the same block can use each other in any order", async () => {
@@ -135,6 +134,7 @@ describe("actions and views", () => {
         parse(json: string) {
           return JSON.parse(json);
         },
+        // biome-ignore lint/correctness/useYield: an action can be a generator that never waits
         *load() {
           return Promise.resolve("a");
         },
@@ -240,7 +240,9 @@ describe("types.array arguments", () => {
     expect(store.unions).toStrictEqual(["a", 1, "b", 2]);
     expect(store.items).toHaveLength(2);
     expectType<Equal<(typeof store.unions)[number], string | number>>();
-    expectType<Equal<(typeof store.nullables)[number], string | null | undefined>>();
+    expectType<
+      Equal<(typeof store.nullables)[number], string | null | undefined>
+    >();
   });
   test("ParseJSON and ParseModel must agree with the store", () => {
     const json: ParseJSON<typeof Store> = {

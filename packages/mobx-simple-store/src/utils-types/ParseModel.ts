@@ -1,13 +1,13 @@
-import { MSSArray } from "@models/MSSArray";
-import { MSSModel } from "@models/MSSModel";
-import { MSSOptional } from "@models/MSSOptional";
-import { IsAny } from "./IsAny";
-import { NotNullableKeys } from "./NotNullableKeys";
-import { NullableKeys } from "./NullableKeys";
-import { ObservableArray } from "./ObservableArray";
-import { Optional } from "./Optional";
-import { ParseActions } from "./ParseActions";
-import { ToJSONValue } from "./ParseJSON";
+import type { MSSArray } from "@models/MSSArray";
+import type { MSSModel } from "@models/MSSModel";
+import type { MSSOptional } from "@models/MSSOptional";
+import type { IsAny } from "./IsAny";
+import type { NotNullableKeys } from "./NotNullableKeys";
+import type { NullableKeys } from "./NullableKeys";
+import type { ObservableArray } from "./ObservableArray";
+import type { Optional } from "./Optional";
+import type { ParseActions } from "./ParseActions";
+import type { ToJSONValue } from "./ParseJSON";
 
 // The store created from a model
 export type ToModel<Observables, Views, Actions> = {
@@ -35,11 +35,7 @@ type ToModelArray<C, All = C> = C extends
   | MSSModel<any, any, any>
   | MSSArray<any>
   | MSSOptional<any, any>
-  ? ObservableArray<
-      ToModelValue<All>,
-      ToJSONValue<All>,
-      ToJSONValue<All, true>
-    >
+  ? ObservableArray<ToModelValue<All>, ToJSONValue<All>, ToJSONValue<All, true>>
   : ObservableArray<All>;
 
 export type ParseModel<T> =

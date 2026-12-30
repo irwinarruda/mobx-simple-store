@@ -4,7 +4,6 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 const ModelCount = 100;
-const Runs = 8;
 
 // The same store in both libraries: every model has ten properties, two views, two
 // actions, and the model before it as a child and as a list.
@@ -84,10 +83,15 @@ function runTsc(file: string) {
   };
 }
 
-export function measureTypes(folder: string) {
+export function measureTypes(
+  folder: string,
+  libraries = Object.keys(Sources),
+  runs = 8
+) {
   mkdirSync(folder, { recursive: true });
-  const files = Object.entries(Sources).map(
-    ([name, { header, createModel }]) => {
+  const files = Object.entries(Sources)
+    .filter(([name]) => libraries.includes(name))
+    .map(([name, { header, createModel }]) => {
       const file = path.join(folder, `${name}.types.ts`);
       const models = Array.from({ length: ModelCount }, (_, i) =>
         createModel(i)
@@ -97,11 +101,10 @@ export function measureTypes(folder: string) {
         `${header}\nconst Base = types.model({ id: types.number });\n${models.join("\n")}\n`
       );
       return { name, file };
-    }
-  );
+    });
   const results: Record<string, any> = {};
   // One library after the other in each run, so a slow moment falls on both
-  for (let run = 0; run < Runs; run++) {
+  for (let run = 0; run < runs; run++) {
     for (const { name, file } of files) {
       const { instantiations, types, checkTime } = runTsc(file);
       results[name] ??= { instantiations, types, checkTimes: [] };

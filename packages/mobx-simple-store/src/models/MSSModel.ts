@@ -1,9 +1,3 @@
-import { action, computed, flow, makeObservable, observable } from "mobx";
-
-import { ParseJSON } from "@utils-types/ParseJSON";
-import { Merge } from "@utils-types/Merge";
-import { ParseModel, ToModel } from "@utils-types/ParseModel";
-import { ApplyObservableParams } from "@utils-types/ApplyObservableParams";
 import { defineNode } from "@utils/defineNode";
 import { hiddenKey } from "@utils/hiddenKey";
 import { isGenerator } from "@utils/isGenerator";
@@ -11,6 +5,11 @@ import { isNode } from "@utils/isNode";
 import { isNullOrUndefined } from "@utils/isNullOrUndefined";
 import { mssError } from "@utils/mssError";
 import { safeAssign } from "@utils/safeAssign";
+import type { ApplyObservableParams } from "@utils-types/ApplyObservableParams";
+import type { Merge } from "@utils-types/Merge";
+import type { ParseJSON } from "@utils-types/ParseJSON";
+import type { ParseModel, ToModel } from "@utils-types/ParseModel";
+import { action, computed, flow, makeObservable, observable } from "mobx";
 import { MSSArray } from "./MSSArray";
 import { MSSConstant } from "./MSSConstant";
 import { MSSFrozen } from "./MSSFrozen";
@@ -19,7 +18,7 @@ import { MSSOptional } from "./MSSOptional";
 export class MSSModel<
   Observables extends object,
   Views extends object,
-  Actions extends object
+  Actions extends object,
 > {
   private currentObservables: Observables;
   private currentViews: Views;
