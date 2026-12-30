@@ -71,7 +71,7 @@ export class MSSArray<Child> {
         change.added,
         currentPath,
         index,
-        new Set(object.slice(index, index + change.removedCount))
+        object.slice(index, index + change.removedCount)
       );
       return change;
     }
@@ -103,33 +103,41 @@ export class MSSArray<Child> {
     readables: any[],
     currentPath: string,
     startIndex = 0,
-    removedModels = new Set<any>()
+    removedModels: any[] = []
   ) {
     const instance = ((this.child as any).child ?? this.child) as MSSModel<
       any,
       any,
       any
     >;
-    const observableValues = [];
-    for (const index in readables) {
-      const readable = readables[index];
-      if (isNullOrUndefined(readable)) {
-        observableValues.push(readable);
-      } else if (removedModels.delete(readable)) {
-        observableValues.push(readable);
-      } else {
-        observableValues.push(
-          instance.create(
-            readable,
-            joinPaths(currentPath, startIndex + Number(index))
-          )
-        );
-      }
-    }
-    return observableValues;
+    const takeModel = createTakeModel(removedModels);
+    // Also reads a list that comes as an object, like `{ "0": {...} }`, or as nothing
+    return Object.values(readables ?? []).map((readable, index) =>
+      isNullOrUndefined(readable) || takeModel(readable)
+        ? readable
+        : instance.create(readable, joinPaths(currentPath, startIndex + index))
+    );
   }
 
   public static isArray(value: any) {
     return value instanceof MSSArray;
   }
+}
+
+// The function it returns finds a model in `models`, once for each place it has there.
+// Most writes keep the order (filter, remove), so it looks ahead of the last one it found.
+// Filling a Set is slow in a large list, so only a model that moved back needs it (sort).
+function createTakeModel(models: any[]) {
+  let next = 0;
+  let others: Set<any> | undefined;
+  return (item: any) => {
+    const index = others ? -1 : models.indexOf(item, next);
+    if (index < 0) {
+      others ??= new Set(models);
+      return others.delete(item);
+    }
+    models[index] = undefined;
+    next = index + 1;
+    return true;
+  };
 }

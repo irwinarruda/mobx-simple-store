@@ -120,7 +120,7 @@ export const Budgets: Budget[] = [
     id: "untested-code",
     name: "Branches and statements no test runs",
     unit: Unit.count,
-    baseline: 12,
+    baseline: 11,
     measuredAt,
     headroom: 0,
     protects: "against new code without a test.",
