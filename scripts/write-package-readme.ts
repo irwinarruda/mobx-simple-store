@@ -4,7 +4,11 @@ import { readFileSync, writeFileSync } from "node:fs";
 // package is packed, and points the images and links to GitHub, because npm has no files.
 const root = new URL("../", import.meta.url);
 const repository = "irwinarruda/mobx-simple-store";
-const images = `https://raw.githubusercontent.com/${repository}/main/`;
+const { version } = JSON.parse(
+  readFileSync(new URL("packages/mobx-simple-store/package.json", root), "utf8")
+);
+// The images of this version, so the page still matches them when `main` changes
+const images = `https://raw.githubusercontent.com/${repository}/${version}/`;
 const files = `https://github.com/${repository}/blob/main/`;
 
 const readme = readFileSync(new URL("README.md", root), "utf8")
