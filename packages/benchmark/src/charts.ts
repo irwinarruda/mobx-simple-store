@@ -112,13 +112,12 @@ export function drawPanels(title: string, panels: Panel[], theme: Theme) {
   return wrap(title, 44 + Math.ceil(panels.length / 2) * height - 24, content);
 }
 
-export type RatioRow = {
+export type TimeRow = {
   label: string;
   group: string;
-  ratio: number;
-  low: number;
-  high: number;
-  isClear: boolean;
+  mss: number;
+  mst: number;
+  result: string;
 };
 
 export function formatRatio(ratio: number) {
@@ -126,84 +125,91 @@ export function formatRatio(ratio: number) {
   return `${times >= 10 ? Math.round(times) : times.toFixed(1)}×`;
 }
 
-// Bars grow from "same speed" to the side of the faster library. The scale is
-// logarithmic, so 2× faster and 2× slower have the same length.
-export function drawRatios(title: string, rows: RatioRow[], theme: Theme) {
-  const left = 430;
-  const right = Width - 50;
+const Ticks = [0.001, 0.01, 0.1, 1, 10, 100, 1000, 10_000, 100_000];
+
+// One line for each task, with a dot for the time of each library. The scale is
+// logarithmic, so the same distance is always the same number of times faster.
+export function drawTimes(
+  title: string,
+  rows: TimeRow[],
+  format: (ms: number) => string,
+  theme: Theme
+) {
+  const left = 450;
+  const right = Width - 150;
   const rowHeight = 25;
   const top = 62;
-  const min = Math.min(...rows.map((row) => row.low), 0.5);
-  const max = Math.max(...rows.map((row) => row.high), 2);
-  const scale = (value: number) =>
-    left +
-    ((Math.log(value) - Math.log(min)) / (Math.log(max) - Math.log(min))) *
-      (right - left);
-  const content = drawLegend(
-    theme,
-    14,
-    "mobx-simple-store is faster",
-    "mobx-state-tree is faster"
-  );
-  const center = scale(1);
+  const times = rows.flatMap(({ mss, mst }) => [mss, mst]);
+  const min = Math.log(Math.min(...times));
+  const max = Math.log(Math.max(...times));
+  const scale = (ms: number) =>
+    left + ((Math.log(ms) - min) / (max - min)) * (right - left);
+  const marks: string[] = [];
   let y = top;
   let group = "";
-  const marks: string[] = [];
-  for (const row of rows) {
+  for (const { label, mss, mst, result, ...row } of rows) {
     if (row.group !== group) {
       group = row.group;
       y += 8;
-      marks.push(
-        drawText(0, y + 14, group, theme.text, { size: 13, weight: 600 })
-      );
+      marks.push(drawText(0, y + 14, group, theme.text, { weight: 600 }));
       y += rowHeight;
     }
-    const end = scale(row.ratio);
-    const isMss = row.ratio >= 1;
-    const color = isMss ? theme.mss : theme.mst;
-    marks.push(drawText(0, y + 13, row.label, theme.muted));
-    if (row.isClear) {
-      const edge = isMss ? scale(row.high) + 7 : scale(row.low) - 7;
-      marks.push(
-        drawBar(center, end, y + 2, 14, color),
-        drawLine(scale(row.low), y + 9, scale(row.high), y + 9, theme.text),
-        drawText(edge, y + 13, formatRatio(row.ratio), theme.text, {
-          size: 12,
-          weight: 600,
-          anchor: isMss ? "start" : "end",
-        })
-      );
-    } else {
-      marks.push(
-        drawText(center + 8, y + 13, "no clear difference", theme.muted, {
-          size: 12,
-        })
-      );
-    }
-    y += rowHeight;
-  }
-  const ticks = [0.001, 0.01, 0.1, 1, 10, 100, 1000].filter(
-    (tick) => tick >= min && tick <= max
-  );
-  for (const tick of ticks) {
-    content.push(
-      drawLine(
-        scale(tick),
-        top - 6,
-        scale(tick),
-        y,
-        tick === 1 ? theme.muted : theme.line
+    const isMssFirst = mss <= mst;
+    const small = { size: 12, weight: 600 };
+    const before = { ...small, anchor: "end" } as const;
+    marks.push(
+      drawText(0, y + 13, label, theme.muted),
+      drawGap(scale(mss), scale(mst), y + 9, theme.muted),
+      drawDot(scale(mst), y + 9, theme.mst),
+      drawDot(scale(mss), y + 9, theme.mss),
+      drawText(
+        scale(Math.min(mss, mst)) - 10,
+        y + 13,
+        format(isMssFirst ? mss : mst),
+        theme.text,
+        before
       ),
       drawText(
-        scale(tick),
-        top - 14,
-        tick === 1
-          ? "same speed"
-          : `${tick < 1 ? Math.round(1 / tick) : tick}×`,
-        theme.muted,
-        { size: 12, anchor: "middle" }
-      )
+        scale(Math.max(mss, mst)) + 10,
+        y + 13,
+        format(isMssFirst ? mst : mss),
+        theme.text,
+        small
+      ),
+      drawText(Width, y + 13, result, theme.text, before)
     );
+    y += rowHeight;
   }
-  return wrap(title, y + 8, [...content, ...marks]);
+  const axis = Ticks.filter(
+    (tick) => Math.log(tick) >= min && Math.log(tick) <= max
+  ).flatMap((tick) => [
+    drawLine(scale(tick), top - 6, scale(tick), y, theme.line),
+    drawText(
+      scale(tick),
+      top - 14,
+      tick < 1000 ? `${tick} ms` : `${tick / 1000} s`,
+      theme.muted,
+      { size: 12, anchor: "middle" }
+    ),
+  ]);
+  return wrap(title, y + 8, [
+    ...drawLegend(theme, 14, "mobx-simple-store", "mobx-state-tree"),
+    drawText(0, top - 14, "Time of each task, left is faster", theme.muted, {
+      size: 12,
+    }),
+    drawText(Width, top - 14, "Faster", theme.muted, {
+      size: 12,
+      anchor: "end",
+    }),
+    ...axis,
+    ...marks,
+  ]);
+}
+
+function drawDot(x: number, y: number, color: string) {
+  return `<circle cx="${x}" cy="${y}" r="5" fill="${color}"/>`;
+}
+
+function drawGap(from: number, to: number, y: number, color: string) {
+  return `<line x1="${from}" y1="${y}" x2="${to}" y2="${y}" stroke="${color}" stroke-width="2" opacity="0.6"/>`;
 }

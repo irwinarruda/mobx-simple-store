@@ -3,12 +3,12 @@ import path from "node:path";
 
 import {
   drawPanels,
-  drawRatios,
+  drawTimes,
   formatRatio,
   type Panel,
-  type RatioRow,
   type Theme,
   Themes,
+  type TimeRow,
 } from "./charts.ts";
 import { KindMemoryCases, MemoryCases } from "./memory.ts";
 import { Scenarios } from "./scenarios.ts";
@@ -258,7 +258,9 @@ function createSummary() {
   const mss = clear.filter(({ ratio }) => ratio > 1).length;
   const unclear = results.length - clear.length;
   const rest =
-    unclear > 0 ? ` The other ${unclear} show no clear difference.` : "";
+    unclear > 0
+      ? ` In ${unclear} there is no clear difference between them.`
+      : "";
   return `Of ${results.length} tasks, MSS is faster in **${mss}** and MST in **${clear.length - mss}**.${rest}`;
 }
 
@@ -298,11 +300,18 @@ const panels: Panel[] = [
   },
 ];
 
-const ratios: RatioRow[] = Scenarios.map(({ name, label, group }) => ({
-  label,
-  group,
-  ...compare(name),
-}));
+const timeRows: TimeRow[] = Scenarios.map(({ name, label, group }) => {
+  const { mss, mst } = times.production[name];
+  const { ratio, isClear } = compare(name);
+  const winner = ratio > 1 ? "MSS" : "MST";
+  return {
+    label,
+    group,
+    mss: getMedian(mss),
+    mst: getMedian(mst),
+    result: isClear ? `${winner} ${formatRatio(ratio)}` : "about the same",
+  };
+});
 
 const charts: Record<string, (theme: Theme) => string> = {
   overview: (theme) =>
@@ -312,7 +321,12 @@ const charts: Record<string, (theme: Theme) => string> = {
       theme
     ),
   speed: (theme) =>
-    drawRatios("How many times faster each library is, by task", ratios, theme),
+    drawTimes(
+      "The time of each task in both libraries",
+      timeRows,
+      formatTime,
+      theme
+    ),
 };
 
 const sections: Record<string, string> = {
