@@ -4,13 +4,14 @@ import ts from "typescript";
 const FileName = path.join(__dirname, "example.ts");
 const Source = `
 import { types } from "../src";
-const Car = types.model({
+export const Car = types.model({
   /** In cents */
   price: types.number,
   /** Written by the user */
   note: types.maybeNull(types.string),
+  tags: types.array(types.string),
 });
-const car = Car.create({ price: 1 });
+const car = Car.create({ price: 1, tags: [] });
 car.price;
 car.note;
 car.toJS!().price;
@@ -24,7 +25,7 @@ function createService() {
   return ts.createLanguageService({
     fileExists: ts.sys.fileExists,
     readFile: ts.sys.readFile,
-    getCompilationSettings: () => options,
+    getCompilationSettings: () => ({ ...options, declaration: true }),
     getCurrentDirectory: ts.sys.getCurrentDirectory,
     getDefaultLibFileName: ts.getDefaultLibFilePath,
     getScriptFileNames: () => [FileName],
@@ -57,3 +58,15 @@ test.each([
     expect(ts.displayPartsToString(info?.documentation)).toBe(comment);
   }
 );
+
+test("the type of an exported model must only use names that the library exports", () => {
+  const { outputFiles } = service.getEmitOutput(FileName, true);
+  const used = outputFiles[0].text.match(/import\(.+?\)\.\w+/g);
+  expect(new Set(used)).toStrictEqual(
+    new Set([
+      'import("../src").MSSModel',
+      'import("../src").MSSOptional',
+      'import("../src").MSSArray',
+    ])
+  );
+});

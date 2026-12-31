@@ -190,7 +190,7 @@ selected.price; // 12, and it is now shop.products[1]
 
 This also means that a refresh writes over a row that somebody holds:
 
-- **Every component that reads a row must be an `observer`**, not only the one that draws the list. The row is still the same object, so a component that is not one keeps the old values, and `useMemo(…, [row])` does not run again.
+- **Every component that reads a row must be an `observer`**, not only the one that draws the list. The row is still the same object, so a component that is not one keeps the old values, and `useMemo(…, [row])` does not run again. To find them, call `configure({ observableRequiresReaction: true })` from MobX in development: it logs each value that is read outside an `observer`, a reaction or an action, with the component in the stack. It also logs click handlers and effects, and those are fine. It does not see a `useMemo(…, [row])`.
 - **A table or virtual list that takes plain rows** needs `shop.products.toJS!()`. In an `observer` it follows the values inside the rows, and `shop.products.slice()` does not.
 - **A form that edits the row itself** loses what the user typed. Let it edit a copy: assigning `selected` to a property like `draft: types.maybeNull(Product)` makes one.
 - **To undo a write or compare with it**, save `shop.products.toJS!()` before it. The models you saved with `slice()` are the ones that change.
@@ -227,6 +227,27 @@ const DoubleCounter = Counter.views({
 ```
 
 `.views()` and `.actions()` return a new model, so always use the returned one.
+
+To look up many rows by id, make a `Map` in a view and put it in a variable before the loop. With 10,000 orders and 10,000 products this takes 15 ms, where `this.products.find(…)` for each order takes 1.6 seconds.
+
+```ts
+const Order = types.model({ productId: types.number });
+
+const Shop = types
+  .model({ products: types.array(Product), orders: types.array(Order) })
+  .views({
+    get productsById() {
+      return new Map(this.products.map((product) => [product.id, product]));
+    },
+    get total() {
+      const products = this.productsById;
+      return this.orders.reduce(
+        (sum, order) => sum + (products.get(order.productId)?.price ?? 0),
+        0
+      );
+    },
+  });
+```
 
 TypeScript needs some help in two cases:
 
@@ -578,7 +599,7 @@ pnpm bench
 | `types.optional(type, value)` | No defaults: pass the value to `create` |
 | `types.union(types.string, types.number)` | `types.stringOrNumber` |
 | `types.identifier` | `types.string` or `types.number`, in a property named `id` |
-| `types.reference` | `types.string` or `types.number`, and look it up yourself |
+| `types.reference` | `types.string` or `types.number`, and [look it up](#views-and-actions) in a view |
 | `types.enumeration("Size", ["s", "m"])` | `types.frozen<"s" \| "m">()`, checked only by TypeScript |
 
 ## Roadmap

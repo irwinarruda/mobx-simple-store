@@ -104,4 +104,18 @@ describe("safeAssign with a store object", () => {
     expect(copy.constructor).toBe(Target);
     expect(Object.getOwnPropertyNames(copy)).not.toContain("hasOwnProperty");
   });
+
+  test("a function of the model with the name of one of every object must be copied", () => {
+    const store = types
+      .model({ name: types.string })
+      .views({
+        toString() {
+          return this.name;
+        },
+      })
+      .create({ name: "a" });
+    const copy = safeAssign({}, store);
+    expect(`${store} ${copy}`).toBe("a a");
+    expect(Object.getOwnPropertyNames(copy)).not.toContain("valueOf");
+  });
 });

@@ -1,4 +1,5 @@
 import { Hidden } from "./isNode";
+import { ObjectFunctions } from "./objectFunctions";
 import { Store } from "./storeProperties";
 
 export function safeAssign<T, A>(ob: T, a: A): T & A;
@@ -45,8 +46,14 @@ function getDescriptors(obj: any): PropertyDescriptorMap {
     return descriptors;
   }
   // The views and actions of a store object are on its prototype
-  const { constructor: _, ...functions } = Object.getOwnPropertyDescriptors(
+  const functions: any = Object.getOwnPropertyDescriptors(
     Object.getPrototypeOf(store)
   );
+  for (const name of Object.keys(ObjectFunctions)) {
+    // The target has its own, unless a function of the model has the same name
+    if (functions[name].value === ObjectFunctions[name].value) {
+      delete functions[name];
+    }
+  }
   return { ...functions, ...descriptors };
 }
