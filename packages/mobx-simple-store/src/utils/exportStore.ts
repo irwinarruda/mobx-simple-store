@@ -30,6 +30,14 @@ export const modelsToJS = exporter(function (args) {
   return this.slice().map((model: any) => model && readNode(model, args));
 });
 
+export const mapToJS = exporter(function (args) {
+  const entries: [string, any][] = [];
+  this.forEach((value: any, key: string) => {
+    entries.push([key, isNode(value) ? readNode(value, args) : value]);
+  });
+  return Object.fromEntries(entries);
+});
+
 // The `toJS` of every other list
 export function valuesToJS(this: any[]) {
   return this.slice();

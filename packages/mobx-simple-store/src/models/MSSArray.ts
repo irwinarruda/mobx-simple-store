@@ -14,6 +14,7 @@ import {
   observable,
   untracked,
 } from "mobx";
+import { MSSMap } from "./MSSMap";
 import { MSSModel } from "./MSSModel";
 import { MSSOptional } from "./MSSOptional";
 
@@ -232,12 +233,14 @@ export class MSSArray<Child> {
     return isNullOrUndefined(item) ? item : this.model.create(item, path);
   }
 
-  private get model(): MSSModel<any, any, any> {
-    return (this.child as any).child ?? this.child;
+  private get model(): MSSModel<any, any, any> | MSSMap<any> {
+    return MSSOptional.isOptional(this.child)
+      ? this.child.child
+      : (this.child as any);
   }
 
   private get hasModelChild() {
-    return MSSModel.isModel(this.model);
+    return MSSModel.isModel(this.model) || MSSMap.isMap(this.model);
   }
 
   public static isArray(value: any) {
