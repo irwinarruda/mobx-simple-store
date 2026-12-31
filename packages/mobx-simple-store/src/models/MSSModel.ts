@@ -150,27 +150,29 @@ export class MSSModel<
     );
   }
 
-  // Looks a row up by the first property that has another value in most of `rows`, as an id
-  // would. It only says where to look: the row it finds can still be different.
+  // Looks a row up by the property that tells the most of `rows` apart, as an id would. It
+  // only says where to look: the row it finds can still be different.
   public createValueFinder(rows: any[]) {
+    let bestName = "";
+    let bestRows = new Map<unknown, any>();
     for (const { name, isReplaced } of this.properties) {
       // A view or an action with the name of a property holds no data
-      if (isReplaced) {
-        continue;
-      }
-      const rowsByValue = new Map<unknown, any>();
-      for (const row of rows) {
-        const value = row[name];
-        // JSON always brings new objects, so they are never the ones of the store
-        if (typeof value !== "object") {
-          rowsByValue.set(value, row);
+      if (!isReplaced && bestRows.size < rows.length) {
+        const rowsByValue = groupByValue(rows, name);
+        if (rowsByValue.size > bestRows.size) {
+          bestName = name;
+          bestRows = rowsByValue;
         }
       }
-      if (rowsByValue.size > rows.length / 2) {
-        return (data: any) => rowsByValue.get(data?.[name]);
-      }
     }
-    return () => undefined;
+    return (data: any) => {
+      const value = data?.[bestName];
+      const row = bestRows.get(value);
+      // Each row is found once. Comparing one large row with thousands of others that have
+      // the same value would take seconds.
+      bestRows.delete(value);
+      return row;
+    };
   }
 
   // A view called `id` does not count, because the data does not have it
@@ -205,4 +207,16 @@ function createProperty(name: string, type: any, index: number) {
   // A frozen value is replaced as a whole, so MobX does not look inside it
   const deep = !MSSFrozen.isFrozen(type);
   return new ValueProperty(name, isOptional, index, { name, deep });
+}
+
+// JSON always brings new objects, so they are never the ones of the store
+function groupByValue(rows: any[], name: string) {
+  const rowsByValue = new Map<unknown, any>();
+  for (const row of rows) {
+    const value = row[name];
+    if (typeof value !== "object") {
+      rowsByValue.set(value, row);
+    }
+  }
+  return rowsByValue;
 }

@@ -178,6 +178,45 @@ describe("refreshing a list with JSON", () => {
     expect(store.flags).not.toContain(second);
     expect(store.flags).not.toContain(third);
   });
+  test("without an id the property that tells the most rows apart must find them", () => {
+    const Todo = types.model({ done: types.boolean, title: types.string });
+    const todos = [
+      { done: true, title: "a" },
+      { done: false, title: "b" },
+      { done: true, title: "c" },
+    ];
+    const store = types.model({ todos: types.array(Todo) }).create({ todos });
+    const old = store.todos.slice();
+    store.todos = [{ done: false, title: "new" }, ...todos];
+    old.forEach((todo, index) => {
+      expect(store.todos[index + 1]).toBe(todo);
+    });
+  });
+  test("without an id a row must not be compared with every row that has its value", () => {
+    const Post = types.model({
+      title: types.string,
+      meta: types.frozen<{ size: number }>(),
+    });
+    let reads = 0;
+    const large = {
+      get size() {
+        reads++;
+        return -1;
+      },
+    };
+    const store = types.model({ posts: types.array(Post) }).create({
+      posts: [
+        { title: "a", meta: { size: 0 } },
+        { title: "", meta: large },
+      ],
+    });
+    store.posts = Array.from({ length: 50 }, (_, size) => ({
+      title: "",
+      meta: { size },
+    }));
+    // Once for the data in its place, and once for the first one with the same title
+    expect(reads).toBe(2);
+  });
   test("without an id a view with the name of a property must not run to find a row", () => {
     const Post = types.model({ text: types.string, size: types.number }).views({
       get text(): string {

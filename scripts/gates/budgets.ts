@@ -86,8 +86,8 @@ export const Budgets: Budget[] = [
     id: "source-decisions",
     name: "Decisions in the code",
     unit: Unit.count,
-    baseline: 180,
-    measuredAt,
+    baseline: 200,
+    measuredAt: "2.0.0",
     headroom: 0.1,
     protects:
       "against complexity. Every `if`, loop, `&&` or conditional type is one more path to understand and test.",

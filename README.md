@@ -177,7 +177,7 @@ What a write does depends on what you give it:
 
 When you assign JSON to a list, a row whose `id` is already there is updated in place, wherever it moved to, and only what changed is written. So a refresh draws again only the rows that changed. The `id` is any property with that name, except a view. A row with a `types.constant` that changed becomes a new model.
 
-A row without an `id`, or with a `null` one, is kept only if the new list has equal data, also the JSON and dates inside a `types.frozen` (up to 1,000 objects in each), and becomes a new model otherwise. It is kept in another place too, as when a row is added before it, if the model has a text or number that is different in most rows.
+A row without an `id`, or with a `null` one, is kept only if the new list has equal data, also the JSON and dates inside a `types.frozen` (up to 1,000 objects in each), and becomes a new model otherwise. It is kept in another place too, as when a row is added before it. To find it there, the list uses the property that tells the most rows apart, such as a title. Rows that have the same value in it can become new models.
 
 ```ts
 const Product = types.model({ id: types.number, price: types.number });
