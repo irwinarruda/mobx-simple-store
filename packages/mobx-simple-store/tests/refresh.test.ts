@@ -469,6 +469,50 @@ describe("refreshing a list with JSON", () => {
     expect(getJSON(store)).toStrictEqual(moved);
     expect(new Set(store.rows).size).toBe(5);
   });
+  test("one row that changes between rows that stay must be the only one to change", () => {
+    const store = createStore(
+      { id: 1, name: "a" },
+      { id: 2, name: "b" },
+      { id: null, name: "c" },
+      { id: 4, name: "d" }
+    );
+    const [first, second, third, fourth] = store.rows;
+    const listRuns = countRuns(() => store.rows.length);
+    store.load([first, { id: 2, name: "x" }, third, fourth]);
+    expect(store.rows.slice()).toStrictEqual([first, second, third, fourth]);
+    expect(second!.name).toBe("x");
+    expect(listRuns()).toBe(0);
+    store.load([first, second, { id: 5, name: "e" }, third, fourth]);
+    expect(store.rows.map((row) => row!.name).join("")).toBe("axecd");
+    const fifth = store.rows[2];
+    store.load([second, fifth, first, fourth]);
+    expect(store.rows.map((row) => row!.name).join("")).toBe("xead");
+    expect([second, fifth, first, fourth]).toStrictEqual(store.rows.slice());
+    expect(store.rows[3]).toBe(fourth);
+    expect(store.rows[2]).toBe(first);
+  });
+  test("data for a row that stays must create another row", () => {
+    const store = createStore({ id: 1, name: "a" }, { id: 2, name: "b" });
+    const [first, second] = store.rows;
+    store.load([first, { id: 2, name: "x" }, { id: 1, name: "y" }, second]);
+    expect(store.rows.map((row) => row!.name).join("")).toBe("axyb");
+    expect(store.rows[0]).toBe(first);
+    expect(store.rows[3]).toBe(second);
+    expect(new Set(store.rows).size).toBe(4);
+  });
+  test("a row that comes back twice must be copied once", () => {
+    const store = createStore({ id: 1, name: "a" }, { id: 2, name: "b" });
+    const [first, second] = store.rows;
+    store.load([first, second, first]);
+    expect(store.rows.map((row) => row!.name).join("")).toBe("aba");
+    expect(store.rows[0]).toBe(first);
+    expect(new Set(store.rows).size).toBe(3);
+    store.load([second, first, second]);
+    expect(store.rows.map((row) => row!.name).join("")).toBe("bab");
+    expect(store.rows[0]).toBe(second);
+    expect(store.rows[1]).toBe(first);
+    expect(new Set(store.rows).size).toBe(3);
+  });
   test("a constant that changes must create a new row", () => {
     const Item = types.model({
       id: types.number,
@@ -572,8 +616,9 @@ describe("refreshing a list with JSON", () => {
       "a",
       "b",
     ]);
-    expect(store.rows[0]).toBe(second);
+    // Counted from the end, both are in their place already. So the first one is a copy.
     expect(store.rows[2]).toBe(first);
+    expect(store.rows[3]).toBe(second);
     expect(new Set(store.rows).size).toBe(4);
   });
   test("models can swap places inside the data", () => {
