@@ -90,8 +90,11 @@ export function createStoreClass(
     }
   }
   // Libraries like axios call an object plain when nothing is above its prototype, and
-  // write `[object Object]` for any other
-  Object.setPrototypeOf(StoreObject.prototype, null);
+  // write `[object Object]` for any other. But they read a plain object by its keys, so
+  // they would send what a `toJSON` of the model leaves out.
+  if (!functions.toJSON) {
+    Object.setPrototypeOf(StoreObject.prototype, null);
+  }
   Object.defineProperties(StoreObject.prototype, {
     ...ObjectFunctions,
     // Each store object has its own. A clone made by another library finds this one.

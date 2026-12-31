@@ -653,6 +653,20 @@ describe("a store object", () => {
     }
     expect(names).toStrictEqual(["name", "size"]);
   });
+  test("a store with its own toJSON must not count as a plain object", () => {
+    const store = types
+      .model({ name: types.string, secret: types.string })
+      .views({
+        toJSON() {
+          return { name: this.name };
+        },
+      })
+      .create({ name: "a", secret: "b" });
+    const prototype = Object.getPrototypeOf(store);
+    // axios would send the secret. Now it calls `toJSON`, as `JSON.stringify` does.
+    expect(Object.getPrototypeOf(prototype)).toBe(Object.prototype);
+    expect(JSON.stringify(store)).toBe('{"name":"a"}');
+  });
   test("only a read outside of actions and observers must be logged by MobX", () => {
     const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
     const Garage = types

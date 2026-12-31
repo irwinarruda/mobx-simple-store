@@ -231,6 +231,8 @@ const DoubleCounter = Counter.views({
 To look up many rows by id, make a `Map` in a view and put it in a variable before the loop. With 10,000 orders and 10,000 products this takes 15 ms, where `this.products.find(…)` for each order takes 1.6 seconds.
 
 ```ts
+const Order = types.model({ productId: types.number });
+
 const Shop = types
   .model({ products: types.array(Product), orders: types.array(Order) })
   .views({
