@@ -143,6 +143,7 @@ Every model and list has `toJS`. Inside an `observer` or a reaction it is reacti
 | `types.stringOrNumber` | Either one, for ids that come both ways |
 | `types.model({ … })` | Another model |
 | `types.array(type)` | A list of values or models |
+| `types.map(type)` | An observable map with string keys. Create it from a plain object, read with `get(key)`, write with `set(key, data)`, and remove entries with `delete(key)`. `toJS()` returns a plain object. |
 | `types.maybeNull(type)` | The type, `null` or `undefined` |
 | `types.optional(type)` | The type or `undefined` |
 | `types.frozen<T>()` | Any value except `null` or `undefined`, with the TypeScript type you give it. Replace it to update the screen: MobX does not see edits inside it |

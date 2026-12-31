@@ -1,7 +1,9 @@
 import type { MSSArray } from "@models/MSSArray";
+import type { MSSMap } from "@models/MSSMap";
 import type { MSSModel } from "@models/MSSModel";
 import type { MSSOptional } from "@models/MSSOptional";
 import type { ObservableArray } from "./ObservableArray";
+import type { ObservableMap } from "./ObservableMap";
 import type { Optional } from "./Optional";
 import type { ParseActions } from "./ParseActions";
 import type { ToJSONValue } from "./ParseJSON";
@@ -41,15 +43,18 @@ export type ToModelValue<T> = [T] extends [string | number | boolean]
     ? ToChildModel<O, V, A>
     : [T] extends [MSSArray<infer C>]
       ? ToModelArray<C>
-      : [T] extends [MSSOptional<infer C, infer IncludeNull>]
-        ? Optional<ToModelValue<C>, IncludeNull>
-        : T;
+      : [T] extends [MSSMap<infer C>]
+        ? ObservableMap<ToModelValue<C>, ToJSONValue<C>, ToJSONValue<C, true>>
+        : [T] extends [MSSOptional<infer C, infer IncludeNull>]
+          ? Optional<ToModelValue<C>, IncludeNull>
+          : T;
 
 // `C extends` (without brackets) lets generic functions use the items of a
 // `types.array(types.frozen<T>())`. `All` is C with its union still together.
 type ToModelArray<C, All = C> = C extends
   | MSSModel<any, any, any>
   | MSSArray<any>
+  | MSSMap<any>
   | MSSOptional<any, any>
   ? ObservableArray<ToModelValue<All>, ToJSONValue<All>, ToJSONValue<All, true>>
   : ObservableArray<All>;

@@ -19,6 +19,7 @@ import type { CreatedModel, ToModel } from "@utils-types/ParseModel";
 import { MSSArray } from "./MSSArray";
 import { MSSConstant } from "./MSSConstant";
 import { MSSFrozen } from "./MSSFrozen";
+import { MSSMap } from "./MSSMap";
 import { MSSOptional } from "./MSSOptional";
 
 export class MSSModel<
@@ -173,7 +174,7 @@ function createProperty(name: string, type: any, index: number) {
   while (MSSOptional.isOptional(type)) {
     type = type.child;
   }
-  if (MSSModel.isModel(type) || MSSArray.isArray(type)) {
+  if (MSSModel.isModel(type) || MSSArray.isArray(type) || MSSMap.isMap(type)) {
     return new NodeProperty(name, isOptional, index, type);
   }
   if (MSSConstant.isConstant(type)) {

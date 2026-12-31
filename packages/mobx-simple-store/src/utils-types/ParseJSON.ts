@@ -1,4 +1,5 @@
 import type { MSSArray } from "@models/MSSArray";
+import type { MSSMap } from "@models/MSSMap";
 import type { MSSModel } from "@models/MSSModel";
 import type { MSSOptional } from "@models/MSSOptional";
 import type { Optional } from "./Optional";
@@ -44,9 +45,11 @@ export type ToJSONValue<T, IncludeViews = false> = [T] extends [
     ? ToJSON<O, V, IncludeViews>
     : [T] extends [MSSArray<infer C>]
       ? ToJSONValue<C, IncludeViews>[]
-      : [T] extends [MSSOptional<infer C, infer IncludeNull>]
-        ? Optional<ToJSONValue<C, IncludeViews>, IncludeNull>
-        : T;
+      : [T] extends [MSSMap<infer C>]
+        ? Record<string, ToJSONValue<C, IncludeViews>>
+        : [T] extends [MSSOptional<infer C, infer IncludeNull>]
+          ? Optional<ToJSONValue<C, IncludeViews>, IncludeNull>
+          : T;
 
 export type ParseJSON<T, IncludeViews = false> =
   T extends MSSModel<infer O, infer V, any>
