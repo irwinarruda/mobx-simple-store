@@ -3,7 +3,9 @@ import {
   intercept,
   observable,
   observe,
+  remove,
   runInAction,
+  set,
   spy,
 } from "mobx";
 import { types } from "../src";
@@ -639,6 +641,19 @@ describe("writing JSON over one model", () => {
 });
 
 describe("a refresh while MobX listens to the row", () => {
+  test("a property that MobX removed or made again must get the new data", () => {
+    const store = createStore({ id: 1, name: "a" }, { id: 2, name: "b" });
+    const [first, second] = store.rows as any[];
+    remove(first, "name");
+    remove(second, "name");
+    set(second, "name", "c");
+    store.load([
+      { id: 1, name: "a" },
+      { id: 2, name: "b" },
+    ]);
+    expect([first.name, second.name]).toStrictEqual(["a", "b"]);
+    expect(store.rows.slice()).toStrictEqual([first, second]);
+  });
   test("observe and spy must only hear about what changed", () => {
     const store = createStore(
       { id: 1, name: "a", tag: { name: "x" }, items: [{ name: "y" }] },

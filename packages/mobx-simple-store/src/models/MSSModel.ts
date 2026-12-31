@@ -1,9 +1,12 @@
 import { asyncAction } from "@utils/asyncAction";
 import { createStoreClass } from "@utils/createStoreClass";
 import { isGenerator } from "@utils/isGenerator";
+import { Hidden } from "@utils/isNode";
+import { isNullOrUndefined } from "@utils/isNullOrUndefined";
 import { mssError } from "@utils/mssError";
 import { safeAssign } from "@utils/safeAssign";
 import {
+  Administration,
   FirstObservable,
   NodeProperty,
   Property,
@@ -25,6 +28,8 @@ export class MSSModel<
 > {
   private StoreObject?: ReturnType<typeof createStoreClass>;
   private properties: Property[] = [];
+  // The ones that are a constant or can have one inside, so not the plain values
+  private constants: Property[] = [];
 
   constructor(
     private currentObservables: Observables,
@@ -82,6 +87,9 @@ export class MSSModel<
       ([name, type], index) =>
         createProperty(name, type, FirstObservable + index)
     );
+    this.constants = this.properties.filter(
+      (property) => property.constructor !== ValueProperty
+    );
     return createStoreClass(
       this.properties,
       this.currentViews,
@@ -102,13 +110,23 @@ export class MSSModel<
     updateNode(this, model, data, path);
   }
 
-  // Adds to `writes` what has to change in `model` to hold `data`
+  // Adds to `writes` what has to change in `model` to hold `data`. A refresh does this for
+  // each value of each row, so it reads each one once, and not by its name: that gets
+  // slower the more properties there are. But the name is right after `remove` of MobX,
+  // which leaves the old observable where it was.
   public plan(model: any, data: any, path: string, writes: Write[]) {
+    const isKnownByMobX = model[Hidden][Administration];
     for (const property of this.properties) {
-      property.validate(data, path);
       const { name, isReplaced } = property;
       const value = data[name];
-      if (!isReplaced && !Object.is(model[name], value)) {
+      if (isNullOrUndefined(value)) {
+        property.validate(data, path);
+      }
+      if (isReplaced) {
+        continue;
+      }
+      const current = isKnownByMobX ? model[name] : property.read(model);
+      if (!Object.is(current, value)) {
         property.plan(model, value, path, writes);
       }
     }
@@ -127,7 +145,7 @@ export class MSSModel<
 
   // MobX tells nobody when a constant changes, so a row needs a new model for that
   public hasSameConstants(model: any, data: any) {
-    return this.properties.every((property) =>
+    return this.constants.every((property) =>
       property.hasSameConstants(model, data[property.name])
     );
   }

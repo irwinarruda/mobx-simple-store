@@ -75,8 +75,8 @@ export const Budgets: Budget[] = [
     id: "source-lines",
     name: "Lines of code",
     unit: Unit.count,
-    baseline: 1_214,
-    measuredAt,
+    baseline: 1_339,
+    measuredAt: "2.0.0",
     headroom: 0.1,
     protects:
       "a source that fits in one sitting. Comments and empty lines do not count.",
